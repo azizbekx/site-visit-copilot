@@ -15,13 +15,13 @@ const TONE = {
     border: 'border-rose-500',
     bg: 'bg-rose-500/15',
     badge: 'bg-rose-600 text-white',
-    ring: 'ring-rose-500/50',
+    ring: 'ring-rose-500/45',
   },
   warning: {
     border: 'border-amber-400',
     bg: 'bg-amber-400/15',
     badge: 'bg-amber-500 text-amber-950',
-    ring: 'ring-amber-400/50',
+    ring: 'ring-amber-400/45',
   },
   primary: {
     border: 'border-[#1E4FD8]',
@@ -92,44 +92,52 @@ export function AnnotatedPhoto({
       ? [{ id: 'focus', label: 'Evidence region', box: highlightBox, tone: 'danger' as const }]
       : []
 
+  // Keep the <img> aspect ratio intact inside a tight inline-block wrapper so
+  // percentage bounding boxes (0..1000) align 1:1 with the rendered pixels.
   return (
-    <div className={`relative inline-block overflow-hidden rounded-xl bg-slate-950 ${className}`}>
-      <img src={src} alt={alt} className={`block w-full ${compact ? 'h-40 object-cover' : 'max-h-[60vh] object-contain'}`} />
-      {effectiveBoxes.map((b) => {
-        const [ymin, xmin, ymax, xmax] = b.box
-        const top = ymin / 10
-        const left = xmin / 10
-        const height = Math.max(2, (ymax - ymin) / 10)
-        const width = Math.max(2, (xmax - xmin) / 10)
-        const active = hovered === b.id || (highlightBox && JSON.stringify(highlightBox) === JSON.stringify(b.box))
-        const style = TONE[b.tone]
-        const labelInside = top < 9
-        return (
-          <div
-            key={b.id}
-            onMouseEnter={() => setHovered(b.id)}
-            onMouseLeave={() => setHovered(null)}
-            style={{ top: `${top}%`, left: `${left}%`, width: `${width}%`, height: `${height}%` }}
-            className={`absolute rounded-md border-2 transition-all ${style.border} ${active ? `${style.bg} ring-4 ${style.ring} z-20` : 'bg-transparent z-10'}`}
-          >
-            {!compact && (
-              <span
-                className={`absolute left-0 max-w-[260px] truncate rounded px-1.5 py-0.5 text-[11px] font-semibold shadow-sm ${style.badge} ${
-                  labelInside ? 'top-1 left-1' : '-top-6'
-                }`}
-              >
-                {b.label}
-              </span>
-            )}
+    <div className={`flex justify-center overflow-hidden rounded-xl bg-slate-950/95 ${className}`}>
+      <div className="relative inline-block max-w-full leading-none">
+        <img
+          src={src}
+          alt={alt}
+          className={`block h-auto w-auto max-w-full ${compact ? 'max-h-48' : 'max-h-[60vh]'}`}
+        />
+        {effectiveBoxes.map((b) => {
+          const [ymin, xmin, ymax, xmax] = b.box
+          const top = ymin / 10
+          const left = xmin / 10
+          const height = Math.max(2, (ymax - ymin) / 10)
+          const width = Math.max(2, (xmax - xmin) / 10)
+          const active = hovered === b.id || (highlightBox && JSON.stringify(highlightBox) === JSON.stringify(b.box))
+          const style = TONE[b.tone]
+          const labelInside = top < 9
+          return (
+            <div
+              key={b.id}
+              onMouseEnter={() => setHovered(b.id)}
+              onMouseLeave={() => setHovered(null)}
+              style={{ top: `${top}%`, left: `${left}%`, width: `${width}%`, height: `${height}%` }}
+              className={`absolute rounded-md border-2 transition-all ${style.border} ${active ? `${style.bg} ring-4 ${style.ring} z-20` : 'bg-transparent z-10'}`}
+            >
+              {!compact && (
+                <span
+                  className={`absolute left-0 max-w-[260px] truncate rounded px-1.5 py-0.5 text-[11px] font-semibold shadow-sm ${style.badge} ${
+                    labelInside ? 'top-1 left-1' : '-top-6'
+                  }`}
+                >
+                  {b.label}
+                </span>
+              )}
+            </div>
+          )
+        })}
+        {effectiveBoxes.length > 0 && !compact && (
+          <div className="pointer-events-none absolute right-2.5 bottom-2.5 inline-flex items-center gap-1.5 rounded-full bg-[#0B1A3C]/85 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur">
+            <Crosshair size={12} className="text-sky-300" />
+            {effectiveBoxes.length} region{effectiveBoxes.length > 1 ? 's' : ''} grounded
           </div>
-        )
-      })}
-      {effectiveBoxes.length > 0 && !compact && (
-        <div className="pointer-events-none absolute right-2.5 bottom-2.5 inline-flex items-center gap-1.5 rounded-full bg-[#0B1A3C]/85 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur">
-          <Crosshair size={12} className="text-sky-300" />
-          {effectiveBoxes.length} visual region{effectiveBoxes.length > 1 ? 's' : ''} grounded by Gemini
-        </div>
-      )}
+        )}
+      </div>
     </div>
   )
 }

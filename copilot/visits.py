@@ -126,7 +126,8 @@ def _save_upload(visit: Visit) -> None:
     (folder / "visit.json").write_text(visit.model_dump_json(indent=2))
 
 
-def _store_photo(visit: Visit, filename: str, data: bytes, added_later: bool = False) -> Photo:
+def _store_photo(visit: Visit, filename: str, data: bytes, added_later: bool = False,
+                 requested_slot: str | None = None) -> Photo:
     ext = Path(filename).suffix.lower()
     if ext not in IMAGE_EXT:
         raise ValueError(f"not an image file: {filename}")
@@ -135,7 +136,8 @@ def _store_photo(visit: Visit, filename: str, data: bytes, added_later: bool = F
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"P{n:02d}{ext}"  # stored under the neutral id, never the uploaded name
     path.write_bytes(data)
-    photo = Photo(id=f"P{n:02d}", path=str(path), original_name=Path(filename).name, added_later=added_later)
+    photo = Photo(id=f"P{n:02d}", path=str(path), original_name=Path(filename).name, added_later=added_later,
+                  requested_slot=requested_slot)
     visit.photos.append(photo)
     return photo
 
@@ -150,11 +152,11 @@ def create_visit(title: str, files: list[tuple[str, bytes]], transcript_raw: str
     return visit
 
 
-def add_photo(visit: Visit, filename: str, data: bytes) -> Visit:
+def add_photo(visit: Visit, filename: str, data: bytes, requested_slot: str | None = None) -> Visit:
     """Add a photo to any visit. A test visit is first copied into uploads so the test set stays untouched."""
     if visit.kind == "test":
         raise ValueError("copy the test visit first")
-    _store_photo(visit, filename, data, added_later=True)
+    _store_photo(visit, filename, data, added_later=True, requested_slot=requested_slot)
     _save_upload(visit)
     return visit
 
@@ -170,13 +172,25 @@ def add_segments(visit: Visit, text: str, speaker: str = "Consultant (voice note
 def copy_to_upload(visit: Visit, without_photos: list[str] | None = None) -> Visit:
     """Working copy of a test visit: same photos (optionally minus some), same transcript, no expected answers."""
     copy = Visit(id=f"u{uuid.uuid4().hex[:8]}", title=f"{visit.title} (working copy)", kind="upload", transcript=visit.transcript,
-                 checklist=visit.checklist, transcript_truth=visit.transcript_truth)  # only the offline stand-in reads this
+                 checklist=visit.checklist, source_id=visit.id,
+                 transcript_truth=visit.transcript_truth)  # only the offline stand-in reads this
     for p in visit.photos:
         if without_photos and p.id in without_photos:
             continue
         _store_photo(copy, p.original_name, Path(p.path).read_bytes())
     _save_upload(copy)
     return copy
+
+
+def added_at(visit: Visit) -> str | None:
+    """When the visit's own file was created, as an ISO timestamp. This is when it was added here, not the day of the visit."""
+    from datetime import datetime, timezone
+    for base in (UPLOAD_DIR, *TEST_DIRS):
+        path = base / visit.id / "visit.json"
+        if path.exists():
+            st = path.stat()
+            return datetime.fromtimestamp(getattr(st, "st_birthtime", st.st_mtime), timezone.utc).isoformat(timespec="seconds")
+    return None
 
 
 def save_result(result: VisitResult) -> None:

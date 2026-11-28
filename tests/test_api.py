@@ -163,3 +163,61 @@ def test_custom_reonic_checklist_upload(client, tmp_path, monkeypatch):
     assert meta["custom"] is True and meta["items"] == 1
     assert any(c["name"] == meta["name"] for c in client.get("/api/checklists").json())
     cl.load.cache_clear()
+
+
+def test_board_summary_done_and_saved_photo_requests(client):
+    from copilot import state
+    clean = client.post("/api/visits/v03_clean_visit/run").json()
+    assert clean["overview"]["stage"] == "ready" and clean["item_zones"]["roof_tile_type"] == "roof"
+    assert {z["id"] for z in clean["overview"]["zones"]} == {"roof", "facade", "electrical", "heating", "outdoor", "documents"}
+
+    blocked = client.post("/api/visits/v01_asbestos_old_cabinet/run").json()["overview"]
+    assert blocked["stage"] == "decide" and blocked["customer"] == "Brandt"
+    roof = next(z for z in blocked["zones"] if z["id"] == "roof")
+    assert any(h["code"] == "asbestos_suspect" for h in roof["hazards"])
+    assert client.post("/api/visits/v01_asbestos_old_cabinet/done").status_code == 409  # open items: cannot be closed
+
+    assert client.post("/api/visits/v03_clean_visit/done").json()["stage"] == "done"
+    cards = {v["id"]: v for v in client.get("/api/visits").json()}
+    assert cards["v03_clean_visit"]["stage"] == "done" and cards["v01_asbestos_old_cabinet"]["stage"] == "decide"
+    assert state.done_ids() == {"v03_clean_visit"}  # written to disk, so it survives a restart
+    client.delete("/api/visits/v03_clean_visit/done")
+    assert {v["id"]: v for v in client.get("/api/visits").json()}["v03_clean_visit"]["stage"] == "ready"
+
+    # a working copy with a missing photo: asking the homeowner moves it to 'waiting', the photo moves it on
+    box = next(i for i, p in enumerate(clean["result"]["photos"]) if "photo_house_connection_box" in p["slots"])
+    original = Path(store.get_visit("v03_clean_visit").photos[box].path)
+    copy = client.post("/api/visits/v03_clean_visit/copy", json={"without_photos": [clean["result"]["photos"][box]["photo_id"]]}).json()
+    vid = copy["visit"]["id"]
+    assert copy["overview"]["stage"] == "gaps"
+    tok = client.post(f"/api/visits/{vid}/request-photo", json={"item_id": "photo_house_connection_box", "slot_label": "House connection box"}).json()["token"]
+    card = {v["id"]: v for v in client.get("/api/visits").json()}[vid]
+    assert card["stage"] == "waiting" and card["source_id"] == "v03_clean_visit" and card["open_requests"] == 1
+    assert state.get_request(tok)["status"] == "pending"
+    with original.open("rb") as fh:
+        client.post(f"/api/request/{tok}/upload", files={"file": (original.name, fh, "image/jpeg")})
+    after = client.get(f"/api/visits/{vid}").json()
+    assert after["visit"]["photos"][-1]["id"] in after["result"]["items"]["photo_house_connection_box"]["value"]
+    assert after["overview"]["stage"] == "ready" and state.get_request(tok)["status"] == "uploaded"
+
+
+def test_homeowner_photo_the_model_does_not_recognise_waits_for_one_click(client):
+    import io
+    from PIL import Image
+    clean = client.post("/api/visits/v03_clean_visit/run").json()
+    box = next(p["photo_id"] for p in clean["result"]["photos"] if "photo_house_connection_box" in p["slots"])
+    vid = client.post("/api/visits/v03_clean_visit/copy", json={"without_photos": [box]}).json()["visit"]["id"]
+    tok = client.post(f"/api/visits/{vid}/request-photo", json={"item_id": "photo_house_connection_box", "slot_label": "House connection box"}).json()["token"]
+
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 48), (120, 130, 140)).save(buf, "JPEG")  # any picture: the stand-in has no label for it
+    assert client.post(f"/api/request/{tok}/upload", files={"file": ("IMG_0001.jpg", buf.getvalue(), "image/jpeg")}).status_code == 200
+    after = client.get(f"/api/visits/{vid}").json()
+    slot = after["result"]["items"]["photo_house_connection_box"]
+    sent = after["visit"]["photos"][-1]["id"]
+    assert slot["status"] == "needs_human" and slot["value"] == [sent]  # filed where it was asked for, not trusted blindly
+    assert after["overview"]["stage"] == "decide"
+
+    accepted = client.patch(f"/api/visits/{vid}/items/photo_house_connection_box", json={"value": [sent]}).json()
+    assert accepted["result"]["items"]["photo_house_connection_box"]["status"] == "corrected"
+    assert accepted["overview"]["stage"] == "ready"

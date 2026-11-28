@@ -13,7 +13,8 @@ An installer's consultant visits a home, takes photos and talks to the homeowner
 | Photos and conversation read by Gemini (`gemini-3.5-flash`) | Working |
 | Voice notes with Gradium speech-to-text | Working: record or upload, check the text, add it to the visit. About 5 s to transcribe and 7 s to update the checklist, because only the new segment is read |
 | Evidence per answer, conflict resolution, add photo, add note, scoreboard | Working |
-| Offline tests | 38 |
+| Board of visits, house diagram by area, homeowner photo request by link or QR code | Working: a visit's column and each area's state are worked out from its checklist. A requested photo is filed under the slot it was asked for, and is marked "please check" when the model does not recognise it there |
+| Offline tests | 48 |
 | Aikido security scanning | Connected to the GitHub repository. Before its first report we also ran `npm audit` and `pip-audit` (no known vulnerabilities) and searched the git history for secrets (none) |
 | ClickHouse storage, Vonage SMS | Not started |
 
@@ -111,6 +112,7 @@ cp .env.example .env            # add GEMINI_API_KEY and GRADIUM_API_KEY
 .venv/bin/python -m scripts.smoke
 cd web && npm install && npm run build && cd ..
 .venv/bin/uvicorn api:app --port 8000   # open http://localhost:8000
+# to let a phone on the same network open the homeowner upload link, add: --host 0.0.0.0
 ```
 
 Voice notes need `ffmpeg` on the server. Without a Gemini key the app starts in offline stand-in mode.
@@ -135,7 +137,8 @@ tests/           offline tests
 ## Known limitations
 
 - Nine visits is a small test set and the photos are AI-generated.
-- Conditional blocks and items (`conditionalAction`) are parsed but not yet evaluated; the example checklist has none.
+- Conditional blocks and items (`conditionalAction`) are evaluated in checklist order, so a condition that points at a later item reads as "not filled". The example checklist has none.
+- The house diagram is a schematic of a typical house, not the customer's home. Items are placed on it by keyword rules in `copilot/overview.py`; what fits nowhere is listed under "Customer & paperwork".
 - A 300-segment transcript takes about 30 seconds to read the first time; results are cached afterwards.
 - No login yet; do not deploy it publicly with real customer data. Anyone who can reach the server can start Gemini runs on its key.
 

@@ -174,9 +174,13 @@ def _image(item: Item, photos: list[PhotoReading]) -> ItemAnswer:
     if ans.value:
         ans.status = "filled"
         unusable = [r.photo_id for r in photos if r.photo_id in ans.value and not r.quality.usable]
+        unconfirmed = [r.photo_id for r in photos if r.photo_id in ans.value and item.id in r.unconfirmed_slots]
         if unusable and len(unusable) == len(ans.value):
             ans.status = "needs_human"
             ans.note = "The only photo for this slot is not usable. Retake it."
+        elif unconfirmed and len(unconfirmed) == len(ans.value):
+            ans.status = "needs_human"
+            ans.note = "The homeowner sent this photo for this slot, but the copilot could not confirm that it shows it. Look at the photo."
     else:
         ans.note = "No photo for this slot." if item.required else None
     return ans

@@ -56,6 +56,18 @@ def decide(checklist: Checklist, visit: Visit, photos: list[PhotoReading], trans
     )
 
 
+def bind_requested_slot(checklist: Checklist, photo, reading: PhotoReading) -> PhotoReading:
+    """A photo the homeowner sent for a named slot is filed under that slot.
+
+    The request is a second source next to the model. If the model did not recognise the photo as that slot,
+    the slot is marked unconfirmed and reconcile asks a person to look, instead of silently trusting either."""
+    slot = getattr(photo, "requested_slot", None)
+    item = checklist.item(slot) if slot else None
+    if item is None or item.type != "Image" or reading.error or slot in reading.slots:
+        return reading
+    return reading.model_copy(update={"slots": [slot, *reading.slots], "unconfirmed_slots": [slot]})
+
+
 def run_visit(visit: Visit, checklist: Checklist, provider: Provider, previous: VisitResult | None = None,
               reuse: bool = True, on_event: Callable[[dict], None] | None = None) -> VisitResult:
     """Run the whole pipeline. Human-locked fields in `previous` are always kept.
@@ -98,6 +110,7 @@ def run_visit(visit: Visit, checklist: Checklist, provider: Provider, previous: 
     def read_one_photo(p):
         t0 = time.perf_counter()
         cleaned = clean_photo_reading(checklist, provider.read_photo(p, checklist, visit))
+        cleaned = bind_requested_slot(checklist, p, cleaned)
         return cleaned, int((time.perf_counter() - t0) * 1000)
 
     with ThreadPoolExecutor(max_workers=MAX_PARALLEL + 1) as pool:

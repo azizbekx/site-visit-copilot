@@ -55,8 +55,28 @@ export interface Segment { idx: number; speaker: string; start: string | null; t
 export interface Visit { id: string; title: string; description: string; kind: 'test' | 'upload'; checklist: string; photos: Photo[]; transcript: Segment[]; traps: { label: string }[] }
 export interface ScoreRow { kind: string; ref: string; label: string; expected: unknown; got: unknown; ok: boolean }
 export interface Score { visit_id: string; title: string; provider: string; passed: number; total: number; rows: ScoreRow[]; photos_present: number }
-export interface Payload { visit: Visit; result: Result | null; score: Score | null; checklist: Checklist }
-export interface VisitSummary {
+export type ZoneId = 'roof' | 'facade' | 'electrical' | 'heating' | 'outdoor' | 'documents'
+export type ZoneState = 'ok' | 'conflict' | 'review' | 'missing' | 'empty'
+export type Stage = 'new' | 'decide' | 'gaps' | 'waiting' | 'ready' | 'done'
+export interface ZoneHazard { code: string; level: Flag['level']; text: string }
+export interface ZoneReport {
+  id: ZoneId; label: string; state: ZoneState
+  ok: number; conflict: number; review: number; missing: number
+  hazards: ZoneHazard[]; items: string[]
+}
+export interface CardIssue { tone: 'hazard' | 'conflict' | 'review' | 'missing' | 'note' | 'ok' | 'muted'; text: string }
+interface OverviewBase {
+  stage: Stage; progress: { verified: number; tracked: number }; issues: CardIssue[]; open_requests: number
+  customer: string; subtitle: string; added_at: string | null; analysed_at: string | null
+}
+export interface Overview extends OverviewBase { zones: ZoneReport[] }
+export interface Payload {
+  visit: Visit; result: Result | null; score: Score | null; checklist: Checklist
+  overview: Overview; item_zones: Record<string, ZoneId>
+}
+export interface VisitSummary extends OverviewBase {
+  zones: { id: ZoneId; label: string; state: ZoneState; hazard: Flag['level'] | null }[]
+  source_id: string | null
   id: string; title: string; description: string; kind: 'test' | 'upload'; photos: number; segments: number; traps: number
   checklist: string; has_result: boolean; provider: string | null; status_counts: Record<string, number>; high_flags: number
 }
@@ -145,6 +165,8 @@ export const api = {
   unlock: (id: string, item: string) => call<Payload>(`/api/visits/${id}/items/${item}/lock`, { method: 'DELETE' }),
   addNote: (id: string, text: string) => call<Payload>(`/api/visits/${id}/notes`, json('POST', { text })),
   remove: (id: string) => call<{ deleted: string }>(`/api/visits/${id}`, { method: 'DELETE' }),
+  markDone: (id: string) => call<{ id: string; stage: Stage }>(`/api/visits/${id}/done`, { method: 'POST' }),
+  reopen: (id: string) => call<{ id: string; stage: Stage }>(`/api/visits/${id}/done`, { method: 'DELETE' }),
   addPhotos: (id: string, files: File[]) => {
     const fd = new FormData()
     files.forEach((f) => fd.append('files', f))

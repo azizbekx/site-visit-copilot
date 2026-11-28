@@ -280,3 +280,70 @@ def test_conditional_action_hides_and_shows_items_dynamically():
     # when Yes is selected, dependent item becomes active (missing until answered)
     when_yes = reconcile(c, [], TranscriptReading(statements=[said("heat_pump_planned", "Yes")]))
     assert when_yes["distance_to_neighbouring_building"].status == "missing"
+
+
+def test_every_item_and_hazard_has_a_place_on_the_house():
+    from copilot import overview
+    from copilot.flags import FINDINGS
+    assert set(FINDINGS) <= set(overview.HAZARD_ZONE)
+    for name in cl.available():
+        c = cl.load(name)
+        zones = overview.item_zones(c)
+        answerable = [i.id for i in c.items() if i.type not in ("Title", "Description")]
+        assert set(zones) == set(answerable) and set(zones.values()) <= set(overview.ZONE_IDS)
+    z = overview.item_zones(CHECKLIST)
+    assert z["roof_tile_type"] == "roof" and z["photo_house_connection_box"] == "electrical"
+    assert z["photos_heating_system"] == "heating" and z["photos_hp_location"] == "outdoor"
+    assert z["scaffolding_possible"] == "facade" and z["is_owner"] == "documents"
+    assert z["existing_wallbox"] == "electrical"  # sits under "Roof planning" in the checklist, belongs to the electrics
+
+
+def test_board_stage_follows_what_a_person_has_to_do_next():
+    from copilot import overview
+    from copilot.flags import build_flags
+    from copilot.models import VisitResult
+
+    def report(photos, statements):
+        tr = TranscriptReading(statements=statements)
+        items = reconcile(CHECKLIST, photos, tr)
+        res = VisitResult(visit_id="x", provider="fake", checklist_id=CHECKLIST.id, created_at="", items=items,
+                          flags=build_flags(CHECKLIST, items, photos, tr), photos=photos, transcript=tr)
+        return overview.zone_report(CHECKLIST, res)
+
+    assert overview.stage(overview.zone_report(CHECKLIST, None), False) == "new"
+    conflict = report([photo("P01", "current_heating", "Gas")], [said("current_heating", "Oil")])
+    heating = next(z for z in conflict if z["id"] == "heating")
+    assert heating["state"] == "conflict" and overview.stage(conflict, True) == "decide"
+    gaps = report([], [said("current_heating", "Gas")])
+    assert next(z for z in gaps if z["id"] == "heating")["state"] == "missing"  # required photo of the heating is absent
+    assert overview.stage(gaps, True) == "gaps" and overview.stage(gaps, True, open_requests=1) == "waiting"
+    assert overview.stage(gaps, True, done=True) == "gaps"  # 'done' cannot hide an open gap
+    clean = [dict(z, conflict=0, review=0, missing=0) for z in gaps]
+    assert overview.stage(clean, True) == "ready" and overview.stage(clean, True, done=True) == "done"
+    assert overview.stage(clean, True, unread=True) == "decide"  # an unread photo is not a clean visit
+
+
+def test_customer_name_from_title():
+    from copilot.overview import customer_name
+    assert customer_name("Becker: gas boiler out, PV and heat pump in") == ("Becker", "gas boiler out, PV and heat pump in")
+    assert customer_name("Held-out: Hoffmann, oil heating in a terraced house") == ("Hoffmann", "oil heating in a terraced house")
+    assert customer_name("Brandt: workshop roof (working copy)")[0] == "Brandt"
+    assert customer_name("New site visit") == ("New site visit", "")
+
+
+def test_requested_photo_is_filed_under_its_slot_and_checked_when_unrecognised():
+    from copilot.models import Photo
+    from copilot.pipeline import bind_requested_slot
+    asked = Photo(id="P09", path="/x", original_name="x.jpg", requested_slot="photo_house_connection_box")
+    recognised = bind_requested_slot(CHECKLIST, asked, PhotoReading(photo_id="P09", slots=["photo_house_connection_box"]))
+    assert recognised.unconfirmed_slots == []
+    items = reconcile(CHECKLIST, [recognised], TranscriptReading())
+    assert items["photo_house_connection_box"].status == "filled"
+
+    unrecognised = bind_requested_slot(CHECKLIST, asked, PhotoReading(photo_id="P09", slots=["photos_roof_surfaces"]))
+    assert unrecognised.slots[0] == "photo_house_connection_box" and unrecognised.unconfirmed_slots == ["photo_house_connection_box"]
+    items = reconcile(CHECKLIST, [unrecognised], TranscriptReading())
+    assert items["photo_house_connection_box"].status == "needs_human" and "homeowner" in items["photo_house_connection_box"].note
+    # a request for something that is not a photo slot changes nothing
+    odd = Photo(id="P10", path="/x", original_name="x.jpg", requested_slot="roof_tile_type")
+    assert bind_requested_slot(CHECKLIST, odd, PhotoReading(photo_id="P10")).slots == []

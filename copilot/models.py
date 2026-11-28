@@ -14,6 +14,7 @@ class Photo(BaseModel):
     path: str  # absolute path on disk
     original_name: str  # never sent to a model
     added_later: bool = False
+    requested_slot: str | None = None  # the Image item a homeowner was asked to send this photo for
 
 
 class Segment(BaseModel):
@@ -64,6 +65,8 @@ class PhotoReading(BaseModel):
     observations: list[Observation] = Field(default_factory=list)
     findings: list[Finding] = Field(default_factory=list)
     error: str | None = None
+    # slots this photo was filed under because it was requested for them, although the model did not recognise it there
+    unconfirmed_slots: list[str] = Field(default_factory=list)
 
 
 class TranscriptReading(BaseModel):
@@ -129,6 +132,7 @@ class Visit(BaseModel):
     description: str = ""
     kind: Literal["test", "upload"] = "test"
     checklist: str = "own"  # which checklist this visit fills: "own" or "reonic"
+    source_id: str | None = None  # a working copy remembers the test visit it was made from
     photos: list[Photo] = Field(default_factory=list)
     transcript: list[Segment] = Field(default_factory=list)
     # test visits only

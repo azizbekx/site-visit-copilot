@@ -23,6 +23,8 @@ from pydantic import BaseModel
 load_dotenv()
 
 from copilot import checklist as cl  # noqa: E402
+from copilot import overview  # noqa: E402
+from copilot import state  # noqa: E402
 from copilot import reonic  # noqa: E402
 from copilot import visits as store  # noqa: E402
 from copilot import voice  # noqa: E402
@@ -106,10 +108,29 @@ def _public_visit(visit: Visit) -> dict:
     }
 
 
+def _overview(visit: Visit, checklist: cl.Checklist, result: VisitResult | None,
+              done: set[str] | None = None, open_reqs: dict[str, int] | None = None) -> dict:
+    """Board column, per-zone state and card lines for one visit. All of it is derived, none of it stored."""
+    report = overview.zone_report(checklist, result)
+    n_open = (state.open_requests() if open_reqs is None else open_reqs).get(visit.id, 0)
+    is_done = visit.id in (state.done_ids() if done is None else done)
+    name, rest = overview.customer_name(visit.title)
+    unread = overview.unread(result)
+    return {
+        "stage": overview.stage(report, result is not None, n_open, is_done, unread),
+        "zones": report, "progress": overview.progress(report),
+        "issues": overview.issues(report, result is not None, unread),
+        "open_requests": n_open, "customer": name, "subtitle": rest,
+        "added_at": store.added_at(visit), "analysed_at": result.created_at if result else None,
+    }
+
+
 def _payload(visit: Visit, result: VisitResult | None) -> dict:
     score = score_visit(visit, result) if result and visit.kind == "test" and visit.expected else None
+    checklist = _checklist(visit)
     return {"visit": _public_visit(visit), "result": result.model_dump() if result else None, "score": score,
-            "checklist": _checklist(visit).model_dump()}
+            "checklist": checklist.model_dump(), "overview": _overview(visit, checklist, result),
+            "item_zones": overview.item_zones(checklist)}
 
 
 def _run(visit: Visit, provider_name: str | None = None, fresh: bool = False) -> VisitResult:
@@ -158,11 +179,20 @@ def labels() -> dict:
 @app.get("/api/visits")
 def visits() -> list[dict]:
     out = []
-    for v in store.list_visits():
+    all_visits = store.list_visits()
+    done, open_reqs = state.done_ids(), state.open_requests()
+    test_titles = {v.title: v.id for v in all_visits if v.kind == "test"}
+    for v in all_visits:
         if v.checklist not in cl.available():
             continue
         checklist = cl.load(v.checklist)
         r = store.load_result(v.id, checklist.fingerprint())
+        ov = _overview(v, checklist, r, done, open_reqs)
+        ov["zones"] = [{"id": z["id"], "label": z["label"], "state": z["state"],
+                        "hazard": min((h["level"] for h in z["hazards"]), key=["high", "medium", "low"].index, default=None)}
+                       for z in ov["zones"]]
+        # a working copy made before copies remembered their source is matched by its title
+        source = v.source_id or (test_titles.get(v.title.removesuffix(" (working copy)")) if v.kind == "upload" else None)
         counts: dict[str, int] = {}
         for a in (r.items.values() if r else []):
             item = checklist.item(a.item_id)
@@ -174,8 +204,27 @@ def visits() -> list[dict]:
             "photos": len(v.photos), "segments": len(v.transcript), "traps": len(v.traps),
             "has_result": r is not None, "provider": r.provider if r else None, "status_counts": counts,
             "high_flags": sum(1 for f in r.flags if f.level == "high") if r else 0,
+            "source_id": source, **ov,
         })
     return out
+
+
+@app.post("/api/visits/{visit_id}/done")
+def mark_done(visit_id: str) -> dict:
+    """A person closes a visit. Only a visit with nothing open can be closed."""
+    visit = _visit(visit_id)
+    ov = _overview(visit, _checklist(visit), _saved(visit))
+    if ov["stage"] not in ("ready", "done"):
+        raise HTTPException(409, "this visit still has open items")
+    state.set_done(visit_id, True)
+    return {"id": visit_id, "stage": "done"}
+
+
+@app.delete("/api/visits/{visit_id}/done")
+def reopen(visit_id: str) -> dict:
+    _visit(visit_id)
+    state.set_done(visit_id, False)
+    return {"id": visit_id, "stage": "ready"}
 
 
 @app.get("/api/visits/{visit_id}")
@@ -360,7 +409,6 @@ def export(visit_id: str) -> dict:
 
 # --- Live homeowner photo request loop (QR / shareable mobile upload link) ---
 
-PHOTO_REQUESTS: dict[str, dict] = {}
 
 
 def _lan_ip() -> str | None:
@@ -394,12 +442,12 @@ def create_photo_request(visit_id: str, body: PhotoRequestBody, request: Request
     lan_url = f"http://{lan_ip}:{port}/request/{token}" if lan_ip and request.url.hostname in ("localhost", "127.0.0.1") and port else f"{base}/request/{token}"
     local_url = f"{base}/request/{token}"
     message = (
-        f"Hi! Regarding your upcoming solar & heat pump offer ({visit.title.split(':')[0]}): "
+        f"Hi! Regarding your upcoming solar & heat pump offer ({overview.customer_name(visit.title)[0]}): "
         f"we're missing one quick photo so our planner can finish your quote without a second visit:\n\n"
         f"• {body.slot_label}\n\n"
         f"You can snap and upload it directly here: {lan_url}"
     )
-    PHOTO_REQUESTS[token] = {
+    return state.save_request({
         "token": token,
         "visit_id": visit.id,
         "visit_title": visit.title,
@@ -410,13 +458,12 @@ def create_photo_request(visit_id: str, body: PhotoRequestBody, request: Request
         "url": local_url,
         "lan_url": lan_url,
         "message": message,
-    }
-    return PHOTO_REQUESTS[token]
+    })
 
 
 @app.get("/api/request/{token}")
 def get_photo_request(token: str) -> dict:
-    req = PHOTO_REQUESTS.get(token)
+    req = state.get_request(token)
     if not req:
         raise HTTPException(404, "photo request not found")
     return req
@@ -425,7 +472,7 @@ def get_photo_request(token: str) -> dict:
 @app.get("/api/request/{token}/qr.svg")
 def get_photo_request_qr(token: str):
     from copilot import qr
-    req = PHOTO_REQUESTS.get(token)
+    req = state.get_request(token)
     if not req:
         raise HTTPException(404, "photo request not found")
     return Response(qr.to_svg(req["lan_url"]), media_type="image/svg+xml",
@@ -435,11 +482,11 @@ def get_photo_request_qr(token: str):
 @app.get("/request/{token}", response_class=HTMLResponse)
 def homeowner_upload_page(token: str):
     """Standalone mobile-first upload page the homeowner opens by scanning the QR code or tapping the SMS link."""
-    req = PHOTO_REQUESTS.get(token)
+    req = state.get_request(token)
     if not req:
         return HTMLResponse("<h2>This upload link has expired.</h2>", status_code=404)
     slot = html.escape(req["slot_label"])
-    title = html.escape(req["visit_title"].split(":")[0])
+    title = html.escape(overview.customer_name(req["visit_title"])[0])
     tok = html.escape(token)
     return HTMLResponse(f"""<!doctype html>
 <html lang="en">
@@ -513,17 +560,18 @@ input.addEventListener('change', async () => {{
 
 @app.post("/api/request/{token}/upload")
 async def fulfill_photo_request(token: str, file: UploadFile = File(...), provider: str | None = None) -> dict:
-    req = PHOTO_REQUESTS.get(token)
+    req = state.get_request(token)
     if not req:
         raise HTTPException(404, "photo request not found")
     uploads = await _read_uploads([file])
     visit = _visit(req["visit_id"])
     for name, data in uploads:
-        store.add_photo(visit, name, data)
+        store.add_photo(visit, name, data, requested_slot=req["item_id"])  # filed under the slot it was asked for
     saved = _saved(visit)
     result = _run(visit, provider or (saved.provider if saved else None))
     req["status"] = "uploaded"
     req["photo_id"] = visit.photos[-1].id
+    state.save_request(req)
     return {"status": "uploaded", "visit_id": visit.id, "photo_id": req["photo_id"], "flags": len(result.flags)}
 
 
@@ -533,6 +581,7 @@ def delete(visit_id: str) -> dict:
     if visit.kind != "upload":
         raise HTTPException(400, "test visits cannot be deleted")
     store.delete_visit(visit_id)
+    state.forget_visit(visit_id)
     return {"deleted": visit_id}
 
 
