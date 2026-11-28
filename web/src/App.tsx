@@ -1,6 +1,6 @@
-import { AlertTriangle, Camera, CheckCircle2, ClipboardCheck, Copy, FlaskConical, ImagePlus, Loader2, Mic, Play, Plus, RotateCcw, Trash2, XCircle } from 'lucide-react'
+import { AlertTriangle, Camera, CheckCircle2, ClipboardCheck, Copy, FileJson, FlaskConical, ImagePlus, Loader2, Mic, Play, Plus, RotateCcw, Square, Trash2, XCircle } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { api, type AppStatus, type Checklist, type Evidence, type Flag, type Item, type ItemAnswer, type Payload, type VisitSummary } from './api'
+import { api, type AppStatus, type Evidence, type Flag, type Item, type ItemAnswer, type Payload, type VisitSummary } from './api'
 import Scoreboard from './Scoreboard'
 import { Button, Confidence, EvidenceChip, Modal, OPTIONAL, shown, STATUS, StatusChip } from './ui'
 
@@ -15,7 +15,7 @@ const LEVEL: Record<Flag['level'], string> = {
 
 export default function App() {
   const [status, setStatus] = useState<AppStatus | null>(null)
-  const [checklist, setChecklist] = useState<Checklist | null>(null)
+  const [labels, setLabels] = useState<Record<string, string>>({})
   const [visits, setVisits] = useState<VisitSummary[]>([])
   const [selected, setSelected] = useState<string | null>(null)
   const [payload, setPayload] = useState<Payload | null>(null)
@@ -33,7 +33,7 @@ export default function App() {
 
   useEffect(() => {
     api.status().then(setStatus)
-    api.checklist().then((c) => setChecklist(c.checklist))
+    api.labels().then(setLabels)
     api.visits().then((v) => {
       setVisits(v)
       if (v.length) setSelected(v[0].id)
@@ -65,8 +65,8 @@ export default function App() {
 
   const visit = payload?.visit
   const result = payload?.result
+  const checklist = payload?.checklist
   const thumbs = useMemo(() => Object.fromEntries((visit?.photos ?? []).map((p) => [p.id, `${p.url}?w=240`])), [visit])
-  const labels = useMemo(() => Object.fromEntries((checklist?.blocks ?? []).flatMap((b) => b.segments.flatMap((s) => s.items.map((i) => [i.id, i.label])))), [checklist])
 
   const required = useMemo(() => Object.fromEntries((checklist?.blocks ?? []).flatMap((b) => b.segments.flatMap((s) => s.items.map((i) => [i.id, i.required])))), [checklist])
 
@@ -148,6 +148,7 @@ export default function App() {
                         <div className="text-sm leading-snug font-medium">{v.title}</div>
                         <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-slate-500">
                           <span>{v.photos} photos</span>
+                          {v.checklist === 'reonic' && <span className="rounded bg-emerald-50 px-1 text-emerald-700">Reonic checklist</span>}
                           {v.has_result ? (
                             <>
                               {(v.status_counts.conflict ?? 0) > 0 && <span className="text-rose-600">{v.status_counts.conflict} conflict</span>}
@@ -177,6 +178,7 @@ export default function App() {
                   <div className="flex flex-wrap gap-2">
                     <Button onClick={async () => { const id = await editableId(); if (id) fileInput.current?.click() }} disabled={!!busy}><ImagePlus size={15} />Add photo</Button>
                     <Button onClick={() => setNoting(true)} disabled={!!busy}><Mic size={15} />Add note</Button>
+                    {visit.checklist === 'reonic' && result && <a href={`/api/visits/${visit.id}/export`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50" title="The filled checklist keyed by Reonic's item and part ids"><FileJson size={15} />Export</a>}
                     {visit.kind === 'test' && <Button onClick={() => act('Making a working copy', () => api.copy(visit.id))} disabled={!!busy} title="Same photos and transcript, free to edit"><Copy size={15} />Working copy</Button>}
                     {visit.kind === 'upload' && <Button onClick={async () => { await api.remove(visit.id); const v = await api.visits(); setVisits(v); setSelected(v[0]?.id ?? null) }} disabled={!!busy}><Trash2 size={15} /></Button>}
                     <Button primary onClick={() => act('Reading photos and transcript', () => api.run(visit.id, true))} disabled={!!busy}>
@@ -214,12 +216,20 @@ export default function App() {
                         <FlagList flags={result.flags} thumbs={thumbs} onOpen={openEvidence} onJump={jumpTo} />
                         {checklist.blocks.map((b) => (
                           <section key={b.id}>
-                            {b.segments.map((s) => (
+                            {b.segments.map((s) => {
+                              const fields = s.items.filter((i) => !['Title', 'Description', 'Signature'].includes(i.type) && result.items[i.id])
+                              const done = fields.filter((i) => ['filled', 'corrected'].includes(result.items[i.id].status)).length
+                              return (
                               <div key={s.id} className="mb-4">
-                                <h3 className="mb-2 text-sm font-semibold text-slate-700">{s.title}</h3>
+                                <h3 className="mb-2 flex items-baseline gap-2 text-sm font-semibold text-slate-700">
+                                  {s.title === b.title || s.title.startsWith(b.title.split(' ')[0]) ? s.title : `${b.title} · ${s.title}`}
+                                  <span className="text-xs font-normal text-slate-400">{done} of {fields.length} filled</span>
+                                </h3>
                                 <div className="space-y-2">
                                   {s.items.map((item) => item.type === 'Description'
                                     ? <p key={item.id} className="text-xs text-slate-500">{item.label}</p>
+                                    : item.type === 'Title'
+                                    ? <p key={item.id} className="pt-1 text-xs font-semibold tracking-wide text-slate-400 uppercase">{item.label}</p>
                                     : result.items[item.id] && (
                                       <ItemCard key={item.id} item={item} answer={result.items[item.id]} thumbs={thumbs} busy={!!busy}
                                         onOpen={openEvidence} onPhoto={setLightbox}
@@ -229,7 +239,8 @@ export default function App() {
                                     ))}
                                 </div>
                               </div>
-                            ))}
+                              )
+                            })}
                           </section>
                         ))}
                       </div>
@@ -318,7 +329,7 @@ export default function App() {
       })()}
 
       {creating && <NewVisit onClose={() => setCreating(false)} onCreate={async (title, transcript, files) => { setCreating(false); await act('Reading photos and transcript', () => api.create(title, transcript, files)) }} />}
-      {noting && visit && <NoteModal onClose={() => setNoting(false)} onSave={async (text) => { setNoting(false); const id = await editableId(); if (id) await act('Reading the note', () => api.addNote(id, text)) }} />}
+      {noting && visit && <NoteModal voice={!!status?.gradium} onClose={() => setNoting(false)} onSave={async (text) => { setNoting(false); const id = await editableId(); if (id) await act('Reading the note', () => api.addNote(id, text)) }} />}
     </div>
   )
 }
@@ -342,14 +353,17 @@ function SegmentRow({ idx, speaker, start, text, active, quote }: { idx: number;
 }
 
 function FlagList({ flags, thumbs, onOpen, onJump }: { flags: Flag[]; thumbs: Record<string, string>; onOpen: (e: Evidence) => void; onJump: (id: string) => void }) {
+  const isGap = (f: Flag) => f.code.startsWith('missing_photo:') || f.code.startsWith('missing_info:')
+  const risks = flags.filter((f) => !isGap(f))
+  const gaps = flags.filter(isGap)
   if (!flags.length) {
     return <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><CheckCircle2 size={16} />Nothing to flag. Photos and conversation agree and nothing required is missing.</div>
   }
   return (
     <div className="rounded-xl border border-slate-200 bg-white">
-      <div className="border-b border-slate-200 px-4 py-2.5 text-sm font-semibold">For the planner: {flags.length} flag{flags.length > 1 ? 's' : ''}</div>
+      <div className="border-b border-slate-200 px-4 py-2.5 text-sm font-semibold">For the planner: {risks.length ? `${risks.length} thing${risks.length > 1 ? 's' : ''} to know` : 'no risks or conflicts'}</div>
       <ul className="divide-y divide-slate-100">
-        {flags.map((f) => (
+        {risks.map((f) => (
           <li key={f.code} className="flex gap-3 px-4 py-2.5">
             <span className={`mt-0.5 h-fit w-16 shrink-0 rounded px-1.5 py-0.5 text-center text-[11px] font-semibold uppercase ${LEVEL[f.level]}`}>{f.level}</span>
             <div className="min-w-0 flex-1">
@@ -362,6 +376,19 @@ function FlagList({ flags, thumbs, onOpen, onJump }: { flags: Flag[]; thumbs: Re
           </li>
         ))}
       </ul>
+      {gaps.length > 0 && (
+        <div className="border-t border-slate-200 bg-amber-50/50 px-4 py-3">
+          <div className="text-sm font-semibold text-amber-900">Still missing: {gaps.length} required field{gaps.length > 1 ? 's' : ''}</div>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {gaps.map((f) => (
+              <button key={f.code} onClick={() => f.item_id && onJump(f.item_id)} className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-white px-2.5 py-1 text-xs text-amber-900 hover:border-amber-400">
+                {f.code.startsWith('missing_photo:') ? <Camera size={12} /> : <AlertTriangle size={12} />}
+                {f.text.replace(/^Missing (photo|information): /, '')}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -381,7 +408,11 @@ function ItemCard({ item, answer, thumbs, busy, onCorrect, onUnlock, onOpen, onP
       <div className={`w-1 shrink-0 ${answer.status === 'missing' && !item.required ? OPTIONAL.bar : STATUS[answer.status].bar}`} />
       <div className="min-w-0 flex-1 p-3.5">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <div className="min-w-0 flex-1 text-sm font-medium">{item.label}{item.required && <span className="ml-1 text-rose-500" title="Required">*</span>}</div>
+          <div className="min-w-0 flex-1 text-sm font-medium">
+            {item.group && item.group !== item.label && <span className="mr-1.5 font-normal text-slate-400">{item.group} ·</span>}
+            {item.label}{item.required && <span className="ml-1 text-rose-500" title="Required">*</span>}
+            {item.description && <div className="mt-0.5 text-xs font-normal text-slate-500">{item.description}</div>}
+          </div>
           <Confidence value={answer.status === 'corrected' || answer.type === 'Image' ? null : answer.confidence} />
           <StatusChip status={answer.status} optional={!item.required} />
         </div>
@@ -473,15 +504,66 @@ function NewVisit({ onClose, onCreate }: { onClose: () => void; onCreate: (title
   )
 }
 
-function NoteModal({ onClose, onSave }: { onClose: () => void; onSave: (text: string) => void }) {
+function NoteModal({ onClose, onSave, voice }: { onClose: () => void; onSave: (text: string) => void; voice: boolean }) {
   const [text, setText] = useState('')
+  const [state, setState] = useState<'idle' | 'recording' | 'transcribing'>('idle')
+  const [problem, setProblem] = useState<string | null>(null)
+  const recorder = useRef<MediaRecorder | null>(null)
+  const audioFile = useRef<HTMLInputElement>(null)
+
+  const send = async (audio: Blob, name?: string) => {
+    setState('transcribing')
+    setProblem(null)
+    try {
+      const { text: heard } = await api.transcribe(audio, name)
+      setText((t) => (t.trim() ? `${t.trim()} ${heard}` : heard))
+    } catch (e) {
+      setProblem((e as Error).message)
+    } finally {
+      setState('idle')
+    }
+  }
+
+  const record = async () => {
+    if (state === 'recording') return recorder.current?.stop()
+    setProblem(null)
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const chunks: Blob[] = []
+      const rec = new MediaRecorder(stream)
+      rec.ondataavailable = (e) => chunks.push(e.data)
+      rec.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop())
+        send(new Blob(chunks, { type: rec.mimeType }), rec.mimeType.includes('mp4') ? 'note.m4a' : 'note.webm')
+      }
+      recorder.current = rec
+      rec.start()
+      setState('recording')
+    } catch {
+      setProblem('No microphone access. Allow the microphone, or upload a recording instead.')
+    }
+  }
+
   return (
     <Modal title="Add a note from the visit" onClose={onClose}>
-      <p className="text-sm text-slate-600">The note is added to the conversation as a new segment and the checklist is updated from it.</p>
+      <p className="text-sm text-slate-600">Speak or type. The note is added to the conversation as a new segment and the checklist is updated from it.</p>
+      {voice && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button onClick={record} disabled={state === 'transcribing'}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50 ${state === 'recording' ? 'animate-pulse bg-rose-600' : 'bg-slate-900 hover:bg-slate-700'}`}>
+            {state === 'recording' ? <><Square size={14} />Stop recording</> : <><Mic size={15} />Record voice note</>}
+          </button>
+          <Button onClick={() => audioFile.current?.click()} disabled={state !== 'idle'}>Upload a recording</Button>
+          <input ref={audioFile} type="file" accept="audio/*,video/webm" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) send(f, f.name) }} />
+          {state === 'transcribing' && <span className="inline-flex items-center gap-1.5 text-sm text-slate-600"><Loader2 size={14} className="animate-spin" />Transcribing with Gradium…</span>}
+        </div>
+      )}
+      {problem && <p className="mt-2 text-sm text-rose-700">{problem}</p>}
       <textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} rows={4} placeholder="e.g. Checked the label on the house connection box: main fuse is 3 x 35 A." className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-slate-600" />
+      {voice && <p className="mt-1 text-xs text-slate-500">Check the text before adding it; speech-to-text can mishear numbers and names.</p>}
       <div className="mt-3 flex justify-end gap-2">
         <Button onClick={onClose}>Cancel</Button>
-        <Button primary disabled={!text.trim()} onClick={() => onSave(text)}>Add note</Button>
+        <Button primary disabled={!text.trim() || state !== 'idle'} onClick={() => onSave(text)}>Add note</Button>
       </div>
     </Modal>
   )

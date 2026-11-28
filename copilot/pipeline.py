@@ -51,7 +51,7 @@ def decide(checklist: Checklist, visit: Visit, photos: list[PhotoReading], trans
         visit_id=visit.id, provider=provider_name, checklist_id=checklist.id,
         created_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
         items=items, flags=flags, photos=photos, transcript=transcript,
-        transcript_segments=len(visit.transcript), trace=trace,
+        transcript_segments=len(visit.transcript), checklist_fingerprint=checklist.fingerprint(), trace=trace,
     )
 
 

@@ -178,6 +178,37 @@ def _computed(item: Item, photos: list[PhotoReading]) -> ItemAnswer:
     return ans
 
 
+QUALITY_CLASSES = {  # checkbox wording -> words a quality issue would contain
+    "reflection": ("glare", "reflect", "flash"),
+    "brightness": ("dark", "bright", "exposed", "exposure"),
+    "finger": ("finger", "object", "shadow", "obstruct", "lens", "cover"),
+}
+
+
+def _quality_checklist(item: Item, photos: list[PhotoReading]) -> ItemAnswer:
+    """Tick each quality checkbox that holds for every photo. Checks we cannot verify stay open for a person."""
+    ans = ItemAnswer(item_id=item.id, type=item.type, value=[])
+    if not photos:
+        return ans
+    open_points = []
+    for option in item.options:
+        words = next((w for key, w in QUALITY_CLASSES.items() if key in option.lower()), None)
+        if words is None:
+            open_points.append(option)  # e.g. "photographed from different angles": a person decides
+            continue
+        bad = [r for r in photos if any(w in issue.lower() for issue in r.quality.issues for w in words)]
+        if bad:
+            ans.evidence += [Evidence(type="rule", photo_id=r.photo_id, note=", ".join(r.quality.issues)) for r in bad]
+        else:
+            ans.value.append(option)
+    ans.status, ans.confidence = "filled", 1.0
+    if not ans.evidence:
+        ans.evidence = [Evidence(type="rule", note=f"All {len(photos)} photos passed these checks.")]
+    if open_points:
+        ans.note = "Not checked automatically: " + "; ".join(open_points) + "."
+    return ans
+
+
 def reconcile(
     checklist: Checklist,
     photos: list[PhotoReading],
@@ -206,6 +237,8 @@ def reconcile(
         p, s = photo_obs.get(item.id, []), spoken_obs.get(item.id, [])
         if item.type == "Signature":
             ans = ItemAnswer(item_id=item.id, type=item.type, status="skipped", note="A human signs.")
+        elif item.computed == "photo_quality_checklist":
+            ans = _quality_checklist(item, photos)
         elif item.computed:
             ans = _computed(item, photos)
         elif item.type == "Image":
@@ -217,4 +250,25 @@ def reconcile(
         else:
             ans = _freetext(item, p, s)
         out[item.id] = ans
+    _offer_twins(checklist, out)
     return out
+
+
+def _offer_twins(checklist: Checklist, out: dict[str, ItemAnswer]) -> None:
+    """A checklist may ask the same question in two sections (PV registration, heat pump registration).
+    When only one was answered, offer that answer for the other. It stays 'please check': a person confirms."""
+    groups: dict[tuple, list[Item]] = {}
+    for item in checklist.items():
+        if item.type in ("Radio", "Freetext") and not item.computed:
+            groups.setdefault((item.type, item.label, tuple(item.options)), []).append(item)
+    for twins in groups.values():
+        if len(twins) < 2:
+            continue
+        answered = [t for t in twins if out[t.id].status in ("filled", "corrected")]
+        for t in twins:
+            if answered and out[t.id].status == "missing" and not out[t.id].locked:
+                src = out[answered[0].id]
+                out[t.id] = ItemAnswer(
+                    item_id=t.id, type=t.type, value=src.value, status="needs_human", confidence=src.confidence,
+                    evidence=list(src.evidence),
+                    note=f"Same question as under '{checklist.segment_title(answered[0].id)}'. Answer copied from there; please confirm it applies here too.")

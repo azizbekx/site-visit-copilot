@@ -115,6 +115,7 @@ class VisitResult(BaseModel):
     photos: list[PhotoReading]
     transcript: TranscriptReading
     transcript_segments: int = 0  # how many segments were read; more now means re-read
+    checklist_fingerprint: str = ""  # a result made for another checklist version is discarded
     trace: list[Step] = Field(default_factory=list)
 
 
@@ -123,6 +124,7 @@ class Visit(BaseModel):
     title: str
     description: str = ""
     kind: Literal["test", "upload"] = "test"
+    checklist: str = "own"  # which checklist this visit fills: "own" or "reonic"
     photos: list[Photo] = Field(default_factory=list)
     transcript: list[Segment] = Field(default_factory=list)
     # test visits only

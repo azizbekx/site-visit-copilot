@@ -1,0 +1,142 @@
+{
+  "_about": "Domain knowledge layered on Reonic's example checklist, keyed by Reonic item id or part id. alias: readable field name. hint: how to recognise the answer. photo: true when a photo can answer the question. flags_when: answer -> planner flag. computed: filled by Python.",
+  "d9a11fbf-48f0-41ce-a06a-4ff3ad12a64b": {
+    "photo": true,
+    "hint": "Beaver tail: flat tiles with a rounded lower edge, laid like fish scales. Frankfurt pan tile: concrete tile with a regular double-wave profile. Pantile: clay tile with one S-shaped trough. Flat tile: flat, rectangular, interlocking. Other: anything that is not a tile, e.g. corrugated sheets, slate, bitumen or a gravel flat roof."
+  },
+  "e38f2040-5ad2-462f-8bc6-6a44b1dc9762": {
+    "flags_when": {
+      "Yes": "listed_building"
+    }
+  },
+  "f2e029d6-2700-460b-b79b-1c1789c52e39": {
+    "hint": "Owner and primary residence: the customer owns the house and lives in it. Owner only: owns it but does not live there. Not the owner: tenant or relative of the owner."
+  },
+  "bd6aa2b7-d067-4bd8-8f8b-f002d9411e13": {
+    "alias": "scaffolding_possible",
+    "photo": true,
+    "hint": "No when a photo shows a blocker along the facade: a conservatory, a steep or overgrown slope, or a very narrow passage. Yes only from a photo taken to show firm, level ground at least a metre wide along a facade. A general view of the house from the street or garden is not evidence either way."
+  },
+  "9e18fc3f-02f8-4064-bc94-9179ee9393de": {
+    "photo": true,
+    "flags_when": {
+      "Yes": "old_meter_cabinet"
+    },
+    "hint": "Yes for a wooden board, screw-in fuses or no free meter space. No for a modern cabinet with DIN-rail breakers and free space."
+  },
+  "b4da743f-5a00-4b3f-b8d5-2a2760ad8a3a": {
+    "alias": "hot_water_supply",
+    "photo": true,
+    "hint": "Hot water storage tank: a separate storage cylinder. Instantaneous water heater: a small unit at the tap, or a combi boiler that heats water on demand with no cylinder."
+  },
+  "1de0a7b5-efbc-484b-8b99-b7894753754a": {
+    "alias": "solar_thermal_system",
+    "photo": true,
+    "flags_when": {
+      "Yes": "existing_solar_thermal"
+    },
+    "hint": "Yes when solar thermal collectors are visible: one to three large glazed panels with pipes and no cell grid. No only when someone says there is none or that the roof is empty."
+  },
+  "a2aa5384-bca5-49f5-8528-3055955fa440": {
+    "alias": "hp_distance_neighbours",
+    "photo": true,
+    "flags_when": {
+      "< 5 m": "hp_close_to_neighbours"
+    },
+    "hint": "Distance from the planned outdoor unit to the nearest neighbouring BUILDING, not to a fence, hedge or property line. A distance stated in the conversation is a clear answer. From a photo it is only a rough estimate: answer only if a neighbouring building is visible, and keep confidence at 0.5 or lower unless the neighbour's wall is plainly within a few steps."
+  },
+  "0c08e347-ba0f-481b-875a-622e45450818": {
+    "alias": "existing_pv_system",
+    "photo": true,
+    "flags_when": {
+      "Yes": "existing_pv"
+    },
+    "hint": "Yes when photovoltaic modules with a visible cell grid are already on the roof or balcony. No only when someone says there is none or that the roof is empty."
+  },
+  "95a7efc3-2acd-4307-a42a-d973f618f6bc": {
+    "photo": true,
+    "hint": "Only from a photo that shows the whole building."
+  },
+  "c72e7218-9c14-4299-84a9-f85a80aee8dc": {
+    "photo": true,
+    "hint": "Yes if the electricity meter is an analogue Ferraris meter (spinning disc, number wheels). A digital meter may still be swapped for a smart meter, so never answer No from a photo. A gas or water meter (pipes attached) does not count."
+  },
+  "02312763-1094-45f4-89a8-7df62a843f2e": {
+    "photo": true,
+    "hint": "Only if the serial number printed on the electricity meter can be read in the photo, or someone reads it out."
+  },
+  "4de79312-09c1-4786-af04-56ff91d32a12": {
+    "alias": "passage_dimensions"
+  },
+  "f730f804-c238-4e42-aa2e-a58745297225": {
+    "alias": "existing_system_details"
+  },
+  "148134d0-069e-402e-8098-3799af32c279": {
+    "computed": "photo_quality_checklist"
+  },
+  "025b3032-678d-4113-828c-ac733e37f1cf": {
+    "computed": "photo_quality_checklist"
+  },
+  "806a352f-7026-44bc-9101-d8dc8f9bd449": {
+    "alias": "scaffolding_area",
+    "hint": "Ground along a facade where scaffolding would stand: a path, lawn or terrace next to the house wall."
+  },
+  "842e9534-7f80-452a-b4af-4f8159b44e9a": {
+    "hint": "The default slot for a photo of a roof surface, or of the whole house with its roof."
+  },
+  "c917b002-098d-4a22-bc66-b1846b33a641": {
+    "hint": "Only for a roof surface that plainly cannot take modules, for example one fully shaded by a tree."
+  },
+  "a21f5534-2048-4635-9a47-4786677b58da": {
+    "hint": "Close-up where the individual tiles or sheets are recognisable."
+  },
+  "fc1b7bf0-dd6a-4ac6-9c5e-d78966699ce5": {
+    "hint": "The whole cabinet or meter board with its door open."
+  },
+  "755742a1-44b7-4967-87e8-8d4a28a44bd9": {
+    "alias": "solar_thermal_photo",
+    "hint": "Solar thermal collectors on the roof, seen from outside."
+  },
+  "a154952f-5a94-4b6b-b528-904b8e5683f7": {
+    "alias": "current_heating_system",
+    "hint": "Boiler, burner, hot water cylinder or water heater."
+  },
+  "02baa8c8-cfca-40e3-a872-f7e2c1b1221e": {
+    "alias": "heating_nameplate",
+    "hint": "Close-up of the type plate on the boiler where the text is the subject."
+  },
+  "30ec4aa4-f3d4-4958-adc6-c342358069c9": {
+    "alias": "hp_indoor_location",
+    "hint": "Free floor or wall space in the boiler room or basement where the indoor unit could stand."
+  },
+  "7f133743-6191-4ac3-8edb-3cdb1310937b": {
+    "hint": "A marked spot on a wall or wall base, seen from inside the building."
+  },
+  "1d850399-40ad-4972-ac1e-cdada9ff973c": {
+    "alias": "hp_outdoor_location",
+    "hint": "Garden, side passage or terrace area where the outdoor unit could stand."
+  },
+  "401c890e-5d90-461d-98ee-d9b7073abbb9": {
+    "hint": "A marked spot on an outside wall."
+  },
+  "99f5a523-c637-4204-a0f9-2b7cf5a1cb3f": {
+    "alias": "meter_photo",
+    "hint": "Close-up of the electricity meter or its display."
+  },
+  "c2cc9f8f-e808-45d9-aae5-762d7e284408": {
+    "alias": "meter_photo__heat_pump",
+    "hint": "Leave empty: the meter close-up belongs in the PV registration slot."
+  },
+  "c7fb337b-54fe-4fa1-80a9-39bf2db2740b": {
+    "hint": "Only a meter display that shows the 2.8.0 feed-in register."
+  },
+  "d9ccf6b2-9ec7-43bb-b41a-c7a26471bcd0": {
+    "hint": "The box where the grid cable enters the house (main fuses), open or closed."
+  },
+  "e5d8e8bc-9bca-4106-be3b-8424e5bce0f4": {
+    "hint": "A paper document, never a photo of the building."
+  },
+  "90b82921-6619-43ba-a147-0b9f91d87485": {
+    "hint": "A paper document, never a photo of the building."
+  }
+}

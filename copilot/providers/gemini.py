@@ -10,6 +10,7 @@ import io
 import json
 import os
 import time
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 
 from PIL import Image
@@ -18,7 +19,7 @@ from ..checklist import ROOT, Checklist
 from ..flags import FINDINGS
 from ..models import Evidence, Finding, Observation, Photo, PhotoReading, Quality, TranscriptReading, Visit
 
-PROMPT_VERSION = "v4"
+PROMPT_VERSION = "v6"
 CACHE_DIR = ROOT / "runs" / "cache"
 MAX_SIDE = 1536
 # tried in order when GEMINI_MODEL is not set; `python -m scripts.smoke` lists what a key can use
@@ -107,15 +108,31 @@ TRANSCRIPT_SCHEMA = {
 }
 
 
-def _questions(checklist: Checklist) -> str:
+def _questions(checklist: Checklist, for_photo: bool = False, block_id: str | None = None) -> str:
     lines = []
-    for it in checklist.of_type("Radio", "Checkbox", "Freetext"):
-        if it.computed:
+    for block in checklist.blocks:
+        if block_id and block.id != block_id:
             continue
-        kind = {"Radio": "pick one", "Checkbox": "pick all that apply", "Freetext": "short text"}[it.type]
-        opts = f" Options: {' | '.join(it.options)}." if it.options else ""
-        hint = f" Hint: {it.hint}" if it.hint else ""
-        lines.append(f"- {it.id} ({kind}): {it.label}.{opts}{hint}")
+        for seg in block.segments:
+            for it in seg.items:
+                if it.type not in ("Radio", "Checkbox", "Freetext") or it.computed:
+                    continue
+                if for_photo and it.photo is False:
+                    continue  # a photo cannot answer this; asking only invites guesses
+                kind = {"Radio": "pick one", "Checkbox": "pick all that apply", "Freetext": "short text"}[it.type]
+                opts = f" Options: {' | '.join(it.options)}." if it.options else ""
+                desc = f" {it.description}" if it.description else ""
+                hint = f" Hint: {it.hint}" if it.hint else ""
+                lines.append(f"- {it.id} ({kind}) [{seg.title}]: {it.label.rstrip('.?')}?{desc}{opts}{hint}")
+    return "\n".join(lines)
+
+
+def _slots(checklist: Checklist) -> str:
+    lines = []
+    for it in checklist.of_type("Image"):
+        group = f" [{it.group}]" if it.group and it.group != it.label else ""
+        extra = " ".join(x for x in (it.description, it.hint) if x)
+        lines.append(f"- {it.id}{group}: {it.label}.{' ' + extra if extra else ''}")
     return "\n".join(lines)
 
 
@@ -124,7 +141,7 @@ def _hazards() -> str:
 
 
 def photo_prompt(checklist: Checklist) -> str:
-    slots = "\n".join(f"- {it.id}: {it.label}.{' ' + it.hint if it.hint else ''}" for it in checklist.of_type("Image"))
+    slots = _slots(checklist)
     return f"""Describe the photo in one sentence, then fill in the fields.
 
 PHOTO SLOTS. Choose the ONE slot the photo was most likely taken for, judged by its main subject. Add a second slot only if the photo
@@ -139,31 +156,50 @@ QUESTIONS. Answer a question only when THIS photo shows clear visual evidence fo
 Ignore objects that merely appear in the background or at the edge. Most photos answer none, one or two.
 Use option texts exactly as written. confidence is 0 to 1. visible_evidence says what in the photo supports the answer.
 For short-text questions give only what can be read in the photo (for example a printed fuse rating).
-{_questions(checklist)}
+{_questions(checklist, for_photo=True)}
 
 HAZARDS. Report a code only if the photo clearly shows it.
 {_hazards()}"""
 
 
-def transcript_prompt(checklist: Checklist, visit: Visit) -> str:
-    text = "\n".join(f"[{s.idx}] {s.speaker}: {s.text}" for s in visit.transcript)
-    return f"""For every question the conversation answers, add a statement.
+def _transcript_text(visit: Visit) -> str:
+    return "\n".join(f"[{s.idx}] {s.speaker}: {s.text}" for s in visit.transcript)
 
-RULES
+
+RULES = """RULES
 - quote: copy the deciding words exactly from ONE segment; segment is that segment's number.
-- Use option texts exactly as written. For short-text questions write a brief summary in values[0].
-- If the homeowner hedges ("I think", "maybe"), lower the confidence. If they correct themselves, add both statements in order.
-- If someone says there is nothing of a kind, use the option None when the question has one.
-- Do not answer a question nobody spoke about.
+- Speakers may be labelled only "Speaker 1", "Speaker 2": work out from the content who is the consultant and who the homeowner.
+  A voice from a video or phone call that is played during the visit is not the customer."""
+
+
+def transcript_prompt(checklist: Checklist, visit: Visit, block_id: str | None = None) -> str:
+    """Questions of one checklist block (or all of them). One focused call per block keeps recall steady on long conversations."""
+    return f"""Go through the QUESTIONS one by one. For every question the conversation answers, add a statement. Return an empty findings list.
+
+{RULES}
+- Use option texts exactly as written. For short-text questions write a brief summary in values[0]; give numbers and serial numbers exactly as spoken.
+- If the homeowner hedges ("I think", "maybe"), lower the confidence. If someone corrects an earlier answer, add both statements in order.
+- If someone says there is nothing of a kind, use the option None or No when the question has one.
+- Do not answer a question nobody spoke about. Small talk and sales explanations answer nothing.
 
 QUESTIONS
-{_questions(checklist)}
+{_questions(checklist, block_id=block_id)}
 
-HAZARDS. Report a code only if someone says it out loud.
+TRANSCRIPT
+{_transcript_text(visit)}"""
+
+
+def hazards_prompt(visit: Visit) -> str:
+    return f"""List the HAZARDS that someone states out loud in the conversation. Return an empty statements list.
+
+{RULES}
+- Report a code only if it is said, not if it is merely likely.
+
+HAZARDS
 {_hazards()}
 
 TRANSCRIPT
-{text}"""
+{_transcript_text(visit)}"""
 
 
 def _prepare(path: str) -> bytes:
@@ -254,23 +290,33 @@ class GeminiProvider:
         )
 
     def read_transcript(self, visit: Visit, checklist: Checklist) -> TranscriptReading:
+        """One call per checklist block plus one for hazards, in parallel. None of them sees the photos."""
         if not visit.transcript:
             return TranscriptReading()
+        blocks = [b.id for b in checklist.blocks
+                  if any(i.type in ("Radio", "Checkbox", "Freetext") and not i.computed for s in b.segments for i in s.items)]
+        prompts = [transcript_prompt(checklist, visit, b) for b in blocks] + [hazards_prompt(visit)]
+
+        def ask(prompt: str) -> dict:
+            spec = hashlib.sha256((TRANSCRIPT_SYSTEM + prompt + json.dumps(TRANSCRIPT_SCHEMA)).encode()).hexdigest()
+            return self._json([prompt], TRANSCRIPT_SYSTEM, TRANSCRIPT_SCHEMA, self._key("transcript", spec))
+
         try:
-            prompt = transcript_prompt(checklist, visit)
-            key = self._key("transcript", hashlib.sha256((TRANSCRIPT_SYSTEM + prompt + json.dumps(TRANSCRIPT_SCHEMA)).encode()).hexdigest())
-            raw = self._json([prompt], TRANSCRIPT_SYSTEM, TRANSCRIPT_SCHEMA, key)
+            with ThreadPoolExecutor(max_workers=len(prompts)) as pool:
+                parts = list(pool.map(ask, prompts))
         except Exception as e:
             return TranscriptReading(error=str(e))
+        statements = [s for part in parts[:-1] for s in part.get("statements", [])]
+        findings = parts[-1].get("findings", [])
         return TranscriptReading(
             statements=[
                 Observation(item_id=s["item_id"], values=s.get("values", []), confidence=s.get("confidence", 0.5),
                             evidence=Evidence(type="transcript", segment=s.get("segment"), quote=s.get("quote")))
-                for s in raw.get("statements", [])
+                for s in statements
             ],
             findings=[
                 Finding(code=f["code"], confidence=f.get("confidence", 0.5), detail=f.get("detail", ""),
                         evidence=Evidence(type="transcript", segment=f.get("segment"), quote=f.get("quote")))
-                for f in raw.get("findings", [])
+                for f in findings
             ],
         )

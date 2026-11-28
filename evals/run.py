@@ -23,12 +23,13 @@ EVAL_DIR = RUNS_DIR / "evals"
 
 def run_evals(provider_name: str | None = None, only: str | None = None, save: bool = True) -> dict:
     provider = get_provider(provider_name)
-    checklist = cl.load()
     scores = []
     for visit in list_visits():
         if visit.kind != "test" or not visit.expected or (only and visit.id != only):
             continue
-        result = run_visit(visit, checklist, provider)
+        if visit.checklist not in cl.available() or not visit.photos:
+            continue  # the checklist or the photos are not on this machine
+        result = run_visit(visit, cl.load(visit.checklist), provider)
         # an offline stand-in run must not replace a real model result shown in the app
         if save and (provider.name != "fake" or load_result(visit.id) is None):
             save_result(result)

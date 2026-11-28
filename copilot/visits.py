@@ -11,10 +11,13 @@ import shutil
 import uuid
 from pathlib import Path
 
+from . import checklist as cl
 from .checklist import ROOT
 from .models import Photo, Segment, Visit, VisitResult
 
 TEST_DIR = ROOT / "visits"
+# visits built on Reonic's transcripts carry their text, so they live in the gitignored data folder
+TEST_DIRS = [ROOT / "reonic-challenge" / "visits", TEST_DIR]  # real transcripts on Reonic's checklist come first
 UPLOAD_DIR = ROOT / "uploads"
 RUNS_DIR = ROOT / "runs"
 PROVIDED_IMAGES = ROOT / "reonic-challenge" / "images"
@@ -44,15 +47,32 @@ def parse_transcript(raw) -> list[Segment]:
     if isinstance(raw, dict):
         raw = raw.get("segments") or raw.get("transcript") or []
     return [
-        Segment(idx=i, speaker=str(s.get("speaker", "Speaker")), start=s.get("start") or s.get("timestamp"), text=str(s.get("text", "")).strip())
+        Segment(idx=i, speaker=str(s.get("speaker", "Speaker")), start=_clock(s), text=str(s.get("text", "")).strip())
         for i, s in enumerate(raw, 1) if str(s.get("text", "")).strip()
     ]
+
+
+def _clock(seg: dict) -> str | None:
+    if seg.get("start") or seg.get("timestamp"):
+        return str(seg.get("start") or seg.get("timestamp"))
+    secs = seg.get("timeSeconds")
+    if isinstance(secs, (int, float)):
+        return f"{int(secs) // 60:02d}:{int(secs) % 60:02d}"
+    return None
 
 
 def _find_provided(key: str) -> Path | None:
     if not PROVIDED_IMAGES.exists():
         return None
     return next(iter(sorted(PROVIDED_IMAGES.glob(f"*_{key}*"))), None)
+
+
+def _transcript_source(folder: Path, ref):
+    """A test visit may point at one of Reonic's provided transcripts instead of carrying its own."""
+    if isinstance(ref, str) and ref.endswith(".json"):
+        path = ROOT / "reonic-challenge" / "provided" / ref
+        return json.loads(path.read_text()) if path.exists() else []
+    return ref
 
 
 def _load_test(folder: Path) -> Visit:
@@ -66,7 +86,8 @@ def _load_test(folder: Path) -> Visit:
         photos.append(Photo(id=f"P{i:02d}", path=str(path), original_name=path.name))
     return Visit(
         id=spec["id"], title=spec["title"], description=spec.get("description", ""), kind="test",
-        photos=photos, transcript=parse_transcript(spec["transcript"]),
+        checklist=spec.get("checklist", "own"),
+        photos=photos, transcript=parse_transcript(_transcript_source(folder, spec["transcript"])),
         traps=spec.get("traps", []), expected=spec.get("expected"), transcript_truth=spec.get("transcript_truth"),
     )
 
@@ -77,9 +98,10 @@ def _load_upload(folder: Path) -> Visit:
 
 def list_visits() -> list[Visit]:
     out = []
-    for folder in sorted(TEST_DIR.glob("*/")):
-        if (folder / "visit.json").exists():
-            out.append(_load_test(folder))
+    for base in TEST_DIRS:
+        for folder in sorted(base.glob("*/")):
+            if (folder / "visit.json").exists():
+                out.append(_load_test(folder))
     if UPLOAD_DIR.exists():
         for folder in sorted(UPLOAD_DIR.glob("*/"), key=lambda p: p.stat().st_mtime, reverse=True):
             if (folder / "visit.json").exists():
@@ -90,8 +112,9 @@ def list_visits() -> list[Visit]:
 def get_visit(visit_id: str) -> Visit | None:
     if not re.fullmatch(r"[A-Za-z0-9_-]+", visit_id):
         return None
-    if (TEST_DIR / visit_id / "visit.json").exists():
-        return _load_test(TEST_DIR / visit_id)
+    for base in TEST_DIRS:
+        if (base / visit_id / "visit.json").exists():
+            return _load_test(base / visit_id)
     if (UPLOAD_DIR / visit_id / "visit.json").exists():
         return _load_upload(UPLOAD_DIR / visit_id)
     return None
@@ -117,8 +140,9 @@ def _store_photo(visit: Visit, filename: str, data: bytes, added_later: bool = F
     return photo
 
 
-def create_visit(title: str, files: list[tuple[str, bytes]], transcript_raw: str) -> Visit:
+def create_visit(title: str, files: list[tuple[str, bytes]], transcript_raw: str, checklist: str | None = None) -> Visit:
     visit = Visit(id=f"u{uuid.uuid4().hex[:8]}", title=title or "New site visit", kind="upload",
+                  checklist=checklist or cl.default_name(),
                   transcript=parse_transcript(transcript_raw) if transcript_raw.strip() else [])
     for name, data in files:
         _store_photo(visit, name, data)
@@ -146,7 +170,7 @@ def add_segments(visit: Visit, text: str, speaker: str = "Consultant (voice note
 def copy_to_upload(visit: Visit, without_photos: list[str] | None = None) -> Visit:
     """Working copy of a test visit: same photos (optionally minus some), same transcript, no expected answers."""
     copy = Visit(id=f"u{uuid.uuid4().hex[:8]}", title=f"{visit.title} (working copy)", kind="upload", transcript=visit.transcript,
-                 transcript_truth=visit.transcript_truth)  # only the offline stand-in reads this
+                 checklist=visit.checklist, transcript_truth=visit.transcript_truth)  # only the offline stand-in reads this
     for p in visit.photos:
         if without_photos and p.id in without_photos:
             continue
@@ -160,9 +184,15 @@ def save_result(result: VisitResult) -> None:
     (RUNS_DIR / f"{result.visit_id}.json").write_text(result.model_dump_json(indent=2))
 
 
-def load_result(visit_id: str) -> VisitResult | None:
+def load_result(visit_id: str, fingerprint: str | None = None) -> VisitResult | None:
+    """With a fingerprint, a result made for a different checklist version counts as no result."""
     path = RUNS_DIR / f"{visit_id}.json"
-    return VisitResult.model_validate_json(path.read_text()) if path.exists() else None
+    if not path.exists():
+        return None
+    result = VisitResult.model_validate_json(path.read_text())
+    if fingerprint and result.checklist_fingerprint != fingerprint:
+        return None
+    return result
 
 
 def delete_visit(visit_id: str) -> None:

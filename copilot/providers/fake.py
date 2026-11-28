@@ -29,6 +29,11 @@ def label_key(original_name: str) -> str | None:
     return None
 
 
+def for_checklist(lab: dict, name: str) -> dict:
+    """Slots and observations are checklist-specific; description, quality and hazards are not."""
+    return lab.get(name, {}) if name != "own" else lab
+
+
 def _as_list(v) -> list[str]:
     return list(v) if isinstance(v, list) else [v]
 
@@ -41,14 +46,15 @@ class FakeProvider:
         if key is None:
             return PhotoReading(photo_id=photo.id, description="No label for this photo (offline stand-in).")
         lab = labels()[key]
+        view = for_checklist(lab, checklist.name)
         ev = Evidence(type="photo", photo_id=photo.id, note=lab["desc"])
         return PhotoReading(
             photo_id=photo.id,
             description=lab["desc"],
-            slots=list(lab.get("slots", [])),
+            slots=list(view.get("slots", [])),
             quality=Quality(usable=not lab.get("unusable", False), issues=list(lab.get("issues", []))),
             observations=[Observation(item_id=k, values=_as_list(v), confidence=LABEL_CONFIDENCE, evidence=ev)
-                          for k, v in lab.get("obs", {}).items()],
+                          for k, v in view.get("obs", {}).items()],
             findings=[Finding(code=c, confidence=LABEL_CONFIDENCE, detail=lab["desc"]) for c in lab.get("findings", [])],
         )
 

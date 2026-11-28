@@ -88,4 +88,5 @@ def clean_transcript_reading(checklist: Checklist, reading: TranscriptReading, s
         ev = _ground(f.evidence.model_copy(update={"type": "transcript", "photo_id": None}), segments)
         if ev.verified:  # a hazard nobody actually said is dropped
             findings.append(f.model_copy(update={"evidence": ev, "confidence": _clamp(f.confidence)}))
+    statements.sort(key=lambda o: o.evidence.segment or 0)  # spoken order: the reconciler lets the last clear statement win
     return reading.model_copy(update={"statements": statements, "findings": findings})

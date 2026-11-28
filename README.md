@@ -8,118 +8,134 @@ An installer's consultant visits a home, takes photos and talks to the homeowner
 
 | Part | State |
 |---|---|
-| Checklist model, validation, cross-checking, flag rules, corrections, scoring | Working, covered by 27 offline tests |
-| Web app: evidence per answer, conflict resolution, add photo, add note, scoreboard | Working |
-| Six test visits with planted traps and expected answers | 43 photos, 21 planted traps |
-| Gemini reading photos and transcripts | Working with `gemini-3.5-flash`. Five visits the prompts were tuned on: **217 of 219** checks. One held-out visit, run once with no tuning: **48 of 49**, all 5 traps caught |
-| Gradium voice notes, ClickHouse storage, Vonage SMS, Aikido scan | Not started |
+| Reonic's example checklist (76 items, 18 photo slots) | Loaded from Reonic's own format; results export keyed by Reonic's item and part ids |
+| Reonic's real transcripts (about 300 segments each) | Read by Gemini in about 30 s; every quote is checked against the transcript |
+| Photos and conversation read by Gemini (`gemini-3.5-flash`) | Working |
+| Voice notes with Gradium speech-to-text | Working: record or upload, check the text, add it to the visit |
+| Evidence per answer, conflict resolution, add photo, add note, scoreboard | Working |
+| Offline tests | 34 |
+| ClickHouse storage, Vonage SMS, Aikido scan | Not started |
 
-There is also an offline stand-in that answers from hand-written photo labels instead of a model. It tests the Python steps without credits and says nothing about model accuracy; the scoreboard labels its runs as such.
+## Results
+
+Nine complete test visits, 67 photos, 33 planted traps.
+
+| Test set | Checks passed | Traps caught |
+|---|---|---|
+| Reonic checklist + Reonic transcripts 1 and 2 (prompts tuned on these) | 173 of 174 | 10 of 10 |
+| Reonic checklist + Reonic transcript 3 (**held-out**, run once) | 61 of 64 | 2 of 2 |
+| Our own short checklist, five visits (prompts tuned on these) | 217 of 219 | 16 of 16 |
+| Our own short checklist, one visit (**held-out**) | 47 of 49 | 5 of 5 |
+
+The held-out rows are the honest ones: their expected answers were written before the model saw them and nothing was tuned on them afterwards. Scores move by a check or two between uncached runs.
+
+Expected answers for the real transcripts come from an independent reading of each transcript in which every answer cites a segment and a verbatim quote; the quotes are verified in code (`scripts/build_reonic_visits.py`).
 
 ## How it works
 
 Only steps 2 and 3 call a model. Everything that decides is plain Python.
 
 ```
-photos + transcript + checklist
+photos + transcript (+ voice notes) + checklist
         │
  1. ingest       photos get neutral ids (P01, P02 …); file names and EXIF never reach a model
         │
  2. photos       one independent call per photo: which slot, usable or not,
         │        which checklist questions it visibly answers, which hazards it shows
- 3. transcript   read without the photos: statements with a verbatim quote and segment number
+ 3. transcript   read without the photos, one focused call per checklist block plus one for hazards:
+        │        statements with a verbatim quote and segment number
         │
- 4. validate     drop unknown items and options; look every quote up in the transcript,
+ 4. validate     drop unknown fields and options; look every quote up in the transcript,
         │        repair a wrong segment number, penalise a quote that is not there
- 5. reconcile    per item: both sources agree → filled; they disagree → conflict;
+ 5. reconcile    per field: sources agree → filled; they disagree → conflict;
         │        weak single source → please check; nothing → missing (never invented)
- 6. flags        fixed rules over hazards and item statuses → list for the planner
+ 6. flags        fixed rules over hazards and field statuses → list for the planner
 ```
 
-- **Two independent sources.** Photos and conversation are read separately, so a disagreement is real information. The homeowner saying "the cabinet is fine" next to a photo of screw-in fuses becomes a conflict a person resolves with one click.
+- **Two independent sources.** Photos and conversation are read separately, so a disagreement is real information. A homeowner saying "the cabinet is fine" next to a photo of screw-in fuses becomes a conflict a person resolves with one click.
 - **Models perceive, Python decides.** The hazard catalogue in `copilot/flags.py` feeds both the prompt and the rules, so they cannot drift apart.
+- **People change their minds.** Statements are kept in spoken order and the last clear one wins: "as soon as possible" early in the visit, "not before next year" after the price talk.
 - **Corrections are locked.** A field a person sets is never overwritten by a re-run or a new photo.
 - **Adding a photo is incremental.** Only the new photo is read; the rest is reused.
-- **Any checklist.** The pipeline is driven by `data/checklist.json` (blocks → segments → items of type Radio, Checkbox, Freetext, Image, Signature). Flags tied to an answer are declared in the checklist itself (`flags_when`).
+- **Any checklist.** `copilot/reonic.py` converts Reonic's format into the internal model: every upload slot becomes its own field, and models are shown short readable names instead of UUIDs. `data/reonic_overlay.json` adds what a checklist does not say about itself: recognition hints, which questions a photo can answer, and which answers raise a planner flag.
 
-## Testing
+## Test visits
 
-`visits/` holds complete fictional site visits where the right answers were decided in advance and traps were planted:
-
-| Visit | Traps |
-|---|---|
-| Brandt | asbestos-suspect roof; homeowner says the meter cabinet is fine, photo shows screw-in fuses; connection box photo never taken |
-| Keller | homeowner remembers a hot water tank and a 63 A fuse, photos show a combi boiler and a 35 A label; two unusable photos |
-| Aydin | control: everything agrees, so no false alarms allowed |
-| Vogel | listed building mentioned in passing; connection box cover stuck; cracked tile |
-| Lang | "nothing on the roof" vs. photos of solar thermal collectors; scaffolding conflict; two required photos missing |
-| Novak (held-out) | existing PV; tree shading the roof; old meter board; connection box photo missing; outdoor unit 4 m from the neighbour's garage |
-
-Each run is scored on checklist answers, traps caught, flags raised, false alarms avoided, photos in the right slot, bad photos detected, and whether every answer has evidence that checks out.
+| Visit | Checklist | What it tests |
+|---|---|---|
+| Becker | Reonic | Real transcript 1. Homeowner guesses the tile type wrong and is corrected; timing changes mid-conversation; old meter cabinet; boiler nameplate never photographed |
+| Fischer | Reonic | Real transcript 2, four speakers. Couple disagree about existing PV; a guessed distance is corrected by a measurement; a voice from a video must not be taken for the customer |
+| Hoffmann (held-out) | Reonic | Real transcript 3. Outdoor unit 3.60 m from the neighbour; solar thermal on the roof |
+| Brandt, Keller, Aydin, Vogel, Lang | own | Asbestos roof, misremembered hot water and fuse, unusable photos, listed building, a clean control visit with no false alarms |
+| Novak (held-out) | own | Existing PV, tree shading, old meter board |
 
 ```bash
 .venv/bin/python -m pytest -q                 # offline tests, no network
-.venv/bin/python -m evals.run --provider fake # scoreboard with the stand-in
-.venv/bin/python -m evals.run                 # scoreboard with Gemini (needs a key)
+.venv/bin/python -m evals.run                 # all test visits through Gemini
+.venv/bin/python -m evals.run --provider fake # offline stand-in: tests the Python steps only
 ```
 
-## Setup
+The offline stand-in answers from hand-written labels instead of a model. It says nothing about model accuracy and the scoreboard labels its runs as such.
 
-```bash
-uv venv --python 3.13 .venv && uv pip install -p .venv/bin/python -r requirements.txt
-cp .env.example .env            # add GEMINI_API_KEY
-.venv/bin/python -m scripts.smoke
-cd web && npm install && npm run build && cd ..
-.venv/bin/uvicorn api:app --port 8000   # open http://localhost:8000
-```
+## What the Gemini runs taught us
 
-Without a Gemini key the app starts in offline stand-in mode.
-
-### Photos
-
-The test visits use the site-visit photos Reonic provided for this hackathon. They are not in this repository: Reonic's rules say to use the provided data only for this hackathon, and we have not yet asked whether publishing them is allowed. Put them in `reonic-challenge/images/` and the test visits find them by the short code in each file name. `data/photo_labels.json` holds our own labels for those photos.
-
-## Layout
-
-```
-copilot/         checklist model, pipeline steps, flag rules, providers (gemini, fake)
-evals/           scorer and eval runner
-visits/          test visits: transcript, traps, expected answers
-data/            checklist and photo labels
-api.py           FastAPI app (also serves the built web app)
-web/             React + Vite + Tailwind front end
-tests/           offline tests
-```
-
-## What the first Gemini runs taught us
-
-The first run scored 204 of 222. We read every miss before changing anything, and never changed an expected answer to match the model.
-The prompts, hints and one reconciler rule were then adjusted against the first five visits, so their score is a tuned-on score. The sixth visit is the honest one: it was built from photos used nowhere else, its expected answers were written first, and it was run once.
+We read every miss before changing anything and never changed an expected answer to match the model.
 
 | Miss | Cause | Fix |
 |---|---|---|
 | Outdoor photos landed in three slots at once | The prompt said "every slot it fits" | Ask for the one slot the photo was taken for |
-| Photo said "<5 m to neighbours", homeowner had measured 12 m | The model measured to the fence | Hint: distance to a building, photo estimates get low confidence; reconciler: a weak hint is not a contradiction of a clear answer |
-| "Scaffolding possible: Yes" from any street view | Over-eager inference | Hint: only a photo taken to show the ground along a facade counts |
-| "Nothing on the roof" did not conflict with the collectors photo | Our checklist field mixed roof and wallbox, so the model rightly would not tick "None" | Split into "Solar already on the roof" and "Is there already a wallbox?" |
-| Analogue meter reported on a clean visit | A gas meter in the background of the boiler photo | Answer only about a photo's main subject; hint: electricity meter only |
+| Photo said "< 5 m to neighbours", homeowner had measured 12 m | The model measured to the fence | Hint: distance to a building; a weak hint is not a contradiction of a clear answer |
+| "Scaffolding possible: Yes" from any street view | Over-eager inference | Only a photo taken to show the ground along a facade counts |
+| Analogue meter reported on a clean visit | A gas meter in the background of the boiler photo | Answer only about a photo's main subject |
+| Meter number and date of birth found in one run, skipped in the next | 39 questions over 324 segments in a single call | One call per checklist block, in parallel: steadier recall, same latency |
+| "No hot water tank" flagged although a tank was confirmed | One photo of a small heater in the attic | A hazard from one source is dropped when the reconciled answer contradicts it |
 
 One attempted fix made things worse and was reverted: splitting photo quality into five separate checks flagged three good photos as unusable.
 
 ### Where it still fails
 
-- Held-out visit: the roof tile type came back as a conflict instead of "Beaver tail". The copilot noticed that the overview photo and the close-up show different roofs. They do: we assembled that visit from photos of two houses, so this miss is in our test case.
+- Held-out transcript 3: "Other customer wishes" was left empty although the customer stated some.
+- Held-out transcript 3: tile type and meter cabinet replacement came back as conflicts. The photos we paired with that transcript show a different roof and an older cabinet than the conversation describes, so the copilot reported a real disagreement in a test case we assembled from unrelated photos.
+- A meter close-up with flash glare over the display is judged usable.
+- An outside wall photo with the planned opening is also filed under "heat pump location".
+- The same boiler photo is read as gas although our label says oil (a yellow pipe leads to the burner). Our own label may be the wrong one.
 
-- A meter close-up with flash glare over the display is judged usable. The meter type is readable; the reading is not.
-- A close view of the corrugated roof is filed under "close-up of the roof covering" instead of "roof surfaces". Both are defensible; our label says surfaces.
+## Setup
+
+```bash
+uv venv --python 3.13 .venv && uv pip install -p .venv/bin/python -r requirements.txt
+cp .env.example .env            # add GEMINI_API_KEY and GRADIUM_API_KEY
+.venv/bin/python -m scripts.smoke
+cd web && npm install && npm run build && cd ..
+.venv/bin/uvicorn api:app --port 8000   # open http://localhost:8000
+```
+
+Voice notes need `ffmpeg` on the server. Without a Gemini key the app starts in offline stand-in mode.
+
+### Reonic's data
+
+The photos, example checklist and transcripts Reonic provided are not in this repository: their rules say to use the data only for this hackathon, and we have not yet asked whether publishing it is allowed. Put the photos in `reonic-challenge/images/` and the checklist and transcripts in `reonic-challenge/provided/`, then run `python -m scripts.build_reonic_visits` (it also needs the transcript labels in `reonic-challenge/labels/`). Without them, the app runs on our own checklist and the visits in `visits/`, which still need the photos.
+
+## Layout
+
+```
+copilot/         checklist model, Reonic adapter, pipeline steps, flag rules, voice, providers
+evals/           scorer and eval runner
+visits/          test visits on our own checklist
+data/            our checklist, the Reonic overlay, photo labels
+scripts/         smoke test, transcript probe, voice check, Reonic visit builder
+api.py           FastAPI app (also serves the built web app)
+web/             React + Vite + Tailwind front end
+tests/           offline tests
+```
 
 ## Known limitations
 
-- Six visits and 43 photos is a small test set, and the photos are AI-generated. Scores vary by a check or two between uncached runs.
-- The checklist is our own, built from the building blocks and example items in Reonic's CONTEXT.md; conditional blocks are not implemented.
-- Distance estimates from a photo are rough; they are scored only where the conversation confirms them.
+- Nine visits is a small test set and the photos are AI-generated.
+- Conditional blocks and items (`conditionalAction`) are parsed but not yet evaluated; the example checklist has none.
+- A real transcript takes about 30 seconds to read the first time; results are cached afterwards.
 - No login yet; do not deploy it publicly with real customer data.
 
 ## Tools used
 
-FastAPI, Pydantic, Pillow, google-genai (Gemini), React, Vite, Tailwind CSS, lucide-react, pytest. Built with Claude Code.
+Google Gemini (photo and transcript reading), Gradium (speech-to-text), FastAPI, Pydantic, Pillow, httpx, ffmpeg, React, Vite, Tailwind CSS, lucide-react, pytest. Built with Claude Code.

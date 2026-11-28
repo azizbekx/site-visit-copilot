@@ -24,9 +24,9 @@ FINDINGS: dict[str, dict] = {
         "look_for": "A meter mounted on a wooden or dark board, round screw-in (porcelain) fuses, or no free space for another meter.",
     },
     "main_fuse_not_visible": {
-        "level": "medium",
-        "text": "Main fuse rating not visible",
-        "advice": "Open the house connection box cover and photograph the fuses. The rating decides whether a heat pump plus wallbox can be connected.",
+        "level": "low",
+        "text": "Main fuse rating not documented",
+        "advice": "The rating decides whether a heat pump plus wallbox can be connected. Note it or photograph the fuses if the cover can be opened.",
         "look_for": "A house connection box whose cover is closed, or fuses whose rating cannot be read.",
     },
     "no_hot_water_tank": {
@@ -85,6 +85,9 @@ FINDINGS: dict[str, dict] = {
     },
 }
 
+# a hazard seen in one source is dropped when the reconciled checklist answer contradicts it
+OVERRULED_BY = {"no_hot_water_tank": ("storage tank", "hot water tank")}
+
 LEVEL_ORDER = {"high": 0, "medium": 1, "low": 2}
 
 
@@ -123,8 +126,14 @@ def build_flags(
         flags.append(Flag(code=code, level=spec["level"], text=spec["text"], advice=spec["advice"],
                           item_id=item_id, evidence=list(evidence)))
 
-    # 1. hazards the models perceived
+    # 1. hazards the models perceived, unless the filled checklist says otherwise:
+    #    one photo of a heater under a sink does not mean the house has no hot water tank
+    answered = " | ".join(
+        v.lower() for a in items.values() if a.status in ("filled", "corrected")
+        for v in (a.value if isinstance(a.value, list) else [a.value]) if isinstance(v, str))
     for code, found in collect_findings(photos, transcript).items():
+        if any(word in answered for word in OVERRULED_BY.get(code, ())):
+            continue
         add(code, [f.evidence for f in found if f.evidence])
 
     # 2. hazards implied by a checklist answer (declared in the checklist itself)

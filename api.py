@@ -16,8 +16,9 @@ from pydantic import BaseModel
 load_dotenv()
 
 from copilot import checklist as cl  # noqa: E402
+from copilot import reonic  # noqa: E402
 from copilot import visits as store  # noqa: E402
-from copilot.flags import FINDINGS  # noqa: E402
+from copilot import voice  # noqa: E402
 from copilot.models import Visit, VisitResult  # noqa: E402
 from copilot.pipeline import correct_item, run_visit, unlock_item  # noqa: E402
 from copilot.providers.base import get_provider  # noqa: E402
@@ -38,8 +39,19 @@ def _visit(visit_id: str) -> Visit:
     return visit
 
 
-def _result(visit_id: str) -> VisitResult:
-    result = store.load_result(visit_id)
+def _checklist(visit: Visit) -> cl.Checklist:
+    if visit.checklist not in cl.available():
+        raise HTTPException(409, f"checklist '{visit.checklist}' is not on this machine")
+    return cl.load(visit.checklist)
+
+
+def _saved(visit: Visit) -> VisitResult | None:
+    """The saved result, unless it was made for another version of the checklist."""
+    return store.load_result(visit.id, _checklist(visit).fingerprint())
+
+
+def _result(visit: Visit) -> VisitResult:
+    result = _saved(visit)
     if result is None:
         raise HTTPException(409, "run the visit first")
     return result
@@ -57,18 +69,19 @@ def _public_visit(visit: Visit) -> dict:
         "id": visit.id, "title": visit.title, "description": visit.description, "kind": visit.kind,
         "photos": [{"id": p.id, "added_later": p.added_later, "url": f"/api/visits/{visit.id}/photos/{p.id}"} for p in visit.photos],
         "transcript": [s.model_dump() for s in visit.transcript],
-        "traps": visit.traps,
+        "traps": visit.traps, "checklist": visit.checklist,
     }
 
 
 def _payload(visit: Visit, result: VisitResult | None) -> dict:
     score = score_visit(visit, result) if result and visit.kind == "test" and visit.expected else None
-    return {"visit": _public_visit(visit), "result": result.model_dump() if result else None, "score": score}
+    return {"visit": _public_visit(visit), "result": result.model_dump() if result else None, "score": score,
+            "checklist": _checklist(visit).model_dump()}
 
 
 def _run(visit: Visit, provider_name: str | None = None, fresh: bool = False) -> VisitResult:
     # a fresh run reads every photo and the transcript again, but never discards what a person set
-    result = run_visit(visit, cl.load(), _provider(provider_name), store.load_result(visit.id), reuse=not fresh)
+    result = run_visit(visit, _checklist(visit), _provider(provider_name), _saved(visit), reuse=not fresh)
     store.save_result(result)
     return result
 
@@ -94,30 +107,34 @@ def status() -> dict:
     return {
         "default_provider": os.getenv("COPILOT_PROVIDER") or ("gemini" if os.getenv("GEMINI_API_KEY") else "fake"),
         "gemini": bool(os.getenv("GEMINI_API_KEY")),
-        "gradium": bool(os.getenv("GRADIUM_API_KEY")),
+        "gradium": voice.available(),
         "clickhouse": bool(os.getenv("CLICKHOUSE_HOST")),
         "vonage": bool(os.getenv("VONAGE_API_KEY")),
     }
 
 
-@app.get("/api/checklist")
-def checklist() -> dict:
-    return {"checklist": cl.load().model_dump(), "findings": {k: {"level": v["level"], "text": v["text"]} for k, v in FINDINGS.items()}}
+@app.get("/api/labels")
+def labels() -> dict:
+    """Field id -> label across every checklist on this machine (the scoreboard mixes visits)."""
+    return {i.id: i.label for name in reversed(cl.available()) for i in cl.load(name).items()}
 
 
 @app.get("/api/visits")
 def visits() -> list[dict]:
     out = []
     for v in store.list_visits():
-        r = store.load_result(v.id)
+        if v.checklist not in cl.available():
+            continue
+        checklist = cl.load(v.checklist)
+        r = store.load_result(v.id, checklist.fingerprint())
         counts: dict[str, int] = {}
         for a in (r.items.values() if r else []):
-            item = cl.load().item(a.item_id)
+            item = checklist.item(a.item_id)
             if a.status == "missing" and not (item and item.required):
                 continue  # an empty optional field is not a gap
             counts[a.status] = counts.get(a.status, 0) + 1
         out.append({
-            "id": v.id, "title": v.title, "description": v.description, "kind": v.kind,
+            "id": v.id, "title": v.title, "description": v.description, "kind": v.kind, "checklist": v.checklist,
             "photos": len(v.photos), "segments": len(v.transcript), "traps": len(v.traps),
             "has_result": r is not None, "provider": r.provider if r else None, "status_counts": counts,
             "high_flags": sum(1 for f in r.flags if f.level == "high") if r else 0,
@@ -128,7 +145,7 @@ def visits() -> list[dict]:
 @app.get("/api/visits/{visit_id}")
 def visit_detail(visit_id: str) -> dict:
     visit = _visit(visit_id)
-    return _payload(visit, store.load_result(visit_id))
+    return _payload(visit, _saved(visit))
 
 
 @app.post("/api/visits/{visit_id}/run")
@@ -164,7 +181,8 @@ async def add_photos(visit_id: str, files: list[UploadFile] = File(...), provide
         raise HTTPException(400, "test visits are read-only; make a working copy first")
     for name, data in await _read_uploads(files):
         store.add_photo(visit, name, data)
-    return _payload(visit, _run(visit, provider or (_result(visit_id).provider if store.load_result(visit_id) else None)))
+    saved = _saved(visit)
+    return _payload(visit, _run(visit, provider or (saved.provider if saved else None)))
 
 
 class NoteBody(BaseModel):
@@ -183,6 +201,18 @@ def add_note(visit_id: str, body: NoteBody, provider: str | None = None) -> dict
     return _payload(visit, _run(visit, provider))
 
 
+@app.post("/api/transcribe")
+async def transcribe(file: UploadFile = File(...)) -> dict:
+    """Speech-to-text for a recorded voice note (Gradium). Returns the text for the consultant to check before it is added."""
+    audio = await file.read()
+    if len(audio) > voice.MAX_AUDIO_BYTES:
+        raise HTTPException(413, "recording is larger than 25 MB")
+    try:
+        return {"text": voice.transcribe(audio)}
+    except voice.VoiceError as e:
+        raise HTTPException(502, str(e))
+
+
 class Correction(BaseModel):
     value: str | list[str] | None
 
@@ -191,7 +221,7 @@ class Correction(BaseModel):
 def correct(visit_id: str, item_id: str, body: Correction) -> dict:
     visit = _visit(visit_id)
     try:
-        result = correct_item(_result(visit_id), cl.load(), visit, item_id, body.value)
+        result = correct_item(_result(visit), _checklist(visit), visit, item_id, body.value)
     except ValueError as e:
         raise HTTPException(400, str(e))
     store.save_result(result)
@@ -201,9 +231,21 @@ def correct(visit_id: str, item_id: str, body: Correction) -> dict:
 @app.delete("/api/visits/{visit_id}/items/{item_id}/lock")
 def unlock(visit_id: str, item_id: str) -> dict:
     visit = _visit(visit_id)
-    result = unlock_item(_result(visit_id), cl.load(), visit, item_id)
+    result = unlock_item(_result(visit), _checklist(visit), visit, item_id)
     store.save_result(result)
     return _payload(visit, result)
+
+
+@app.get("/api/visits/{visit_id}/export")
+def export(visit_id: str) -> dict:
+    """The filled checklist keyed by Reonic's own item and part ids."""
+    visit = _visit(visit_id)
+    checklist = _checklist(visit)
+    if checklist.name != "reonic":
+        raise HTTPException(400, "export is for visits on Reonic's checklist")
+    result = _result(visit)
+    return {"checklist": checklist.id, "visit": visit.id, "items": reonic.export(checklist, result.items),
+            "flags": [f.model_dump(exclude_none=True) for f in result.flags]}
 
 
 @app.delete("/api/visits/{visit_id}")

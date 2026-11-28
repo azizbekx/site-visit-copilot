@@ -43,16 +43,16 @@ export interface Result {
 }
 export interface Photo { id: string; url: string; added_later: boolean }
 export interface Segment { idx: number; speaker: string; start: string | null; text: string }
-export interface Visit { id: string; title: string; description: string; kind: 'test' | 'upload'; photos: Photo[]; transcript: Segment[]; traps: { label: string }[] }
+export interface Visit { id: string; title: string; description: string; kind: 'test' | 'upload'; checklist: string; photos: Photo[]; transcript: Segment[]; traps: { label: string }[] }
 export interface ScoreRow { kind: string; ref: string; label: string; expected: unknown; got: unknown; ok: boolean }
 export interface Score { visit_id: string; title: string; provider: string; passed: number; total: number; rows: ScoreRow[]; photos_present: number }
-export interface Payload { visit: Visit; result: Result | null; score: Score | null }
+export interface Payload { visit: Visit; result: Result | null; score: Score | null; checklist: Checklist }
 export interface VisitSummary {
   id: string; title: string; description: string; kind: 'test' | 'upload'; photos: number; segments: number; traps: number
-  has_result: boolean; provider: string | null; status_counts: Record<string, number>; high_flags: number
+  checklist: string; has_result: boolean; provider: string | null; status_counts: Record<string, number>; high_flags: number
 }
-export interface Item { id: string; type: string; label: string; options: string[]; required: boolean; hint: string | null; computed: string | null }
-export interface Checklist { id: string; title: string; blocks: { id: string; title: string; segments: { id: string; title: string; items: Item[] }[] }[] }
+export interface Item { id: string; type: string; label: string; options: string[]; required: boolean; hint: string | null; computed: string | null; description: string | null; group: string | null }
+export interface Checklist { id: string; title: string; name: string; blocks: { id: string; title: string; segments: { id: string; title: string; items: Item[] }[] }[] }
 export interface AppStatus { default_provider: string; gemini: boolean; gradium: boolean; clickhouse: boolean; vonage: boolean }
 export interface EvalSummary {
   provider: string; model: string | null; created_at: string; passed: number; total: number
@@ -74,7 +74,7 @@ const json = (method: string, body: unknown): RequestInit => ({ method, headers:
 
 export const api = {
   status: () => call<AppStatus>('/api/status'),
-  checklist: () => call<{ checklist: Checklist }>('/api/checklist'),
+  labels: () => call<Record<string, string>>('/api/labels'),
   visits: () => call<VisitSummary[]>('/api/visits'),
   visit: (id: string) => call<Payload>(`/api/visits/${id}`),
   run: (id: string, fresh = false) => call<Payload>(`/api/visits/${id}/run?fresh=${fresh}`, { method: 'POST' }),
@@ -94,6 +94,11 @@ export const api = {
     fd.append('transcript', transcript)
     files.forEach((f) => fd.append('files', f))
     return call<Payload>('/api/visits', { method: 'POST', body: fd })
+  },
+  transcribe: (audio: Blob, name = 'note.webm') => {
+    const fd = new FormData()
+    fd.append('file', audio, name)
+    return call<{ text: string }>('/api/transcribe', { method: 'POST', body: fd })
   },
   evals: () => call<Record<string, EvalSummary>>('/api/evals'),
   runEvals: () => call<EvalSummary>('/api/evals/run', { method: 'POST' }),

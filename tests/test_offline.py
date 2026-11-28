@@ -85,7 +85,8 @@ def test_quotes_are_checked_against_the_transcript():
         Observation(item_id="is_owner", values=["Yes"], confidence=0.8, evidence=Evidence(type="transcript", segment=1, quote="I am the sole owner")),
     ])
     clean = clean_transcript_reading(CHECKLIST, reading, segs)
-    heating, owner = clean.statements
+    by_item = {s.item_id: s for s in clean.statements}
+    heating, owner = by_item["current_heating"], by_item["is_owner"]
     assert heating.evidence.verified and heating.evidence.segment == 2  # wrong segment number repaired
     assert not owner.evidence.verified and owner.confidence == 0.4  # invented quote is penalised
 
@@ -99,7 +100,9 @@ def test_plain_text_transcript_is_parsed():
 @pytest.mark.parametrize("visit_id", [v.id for v in list_visits() if v.kind == "test"])
 def test_visit_passes_every_check(visit_id):
     visit = get_visit(visit_id)
-    score = score_visit(visit, run_visit(visit, CHECKLIST, FakeProvider()))
+    if visit.checklist not in cl.available():
+        pytest.skip("this visit's checklist is not on this machine")
+    score = score_visit(visit, run_visit(visit, cl.load(visit.checklist), FakeProvider()))
     misses = [r for r in score["rows"] if not r["ok"]]
     assert not misses, misses
 
@@ -149,3 +152,49 @@ def test_weak_hint_does_not_contradict_a_clear_answer():
     strong = reconcile(CHECKLIST, [photo("P01", "hp_distance_neighbours", "<5 m", 0.9)],
                        TranscriptReading(statements=[said("hp_distance_neighbours", "10-20 m", 0.9)]))
     assert strong["hp_distance_neighbours"].status == "conflict"
+
+
+needs_reonic = pytest.mark.skipif("reonic" not in cl.available(), reason="Reonic's example checklist is not in the repo")
+
+
+@needs_reonic
+def test_reonic_checklist_loads_with_readable_aliases_and_keeps_its_ids():
+    c = cl.load("reonic")
+    tile = c.item("tile_type")
+    assert tile.type == "Radio" and "Frankfurt pan tile" in tile.options and tile.photo is True
+    assert len(tile.source_id) == 36 and tile.option_ids["Pantile"]  # Reonic's ids survive for export
+    slots = c.of_type("Image")
+    assert len(slots) == 18 and all(s.source_part_id for s in slots)  # every upload slot is its own field
+    assert c.item("is_the_building_listed_heritage").photo is False  # a photo cannot answer this
+
+
+@needs_reonic
+def test_reonic_export_is_keyed_by_reonic_ids():
+    from copilot.reonic import export
+    c = cl.load("reonic")
+    items = reconcile(c, [photo("P01", "tile_type", "Pantile")], TranscriptReading(statements=[said("tile_type", "Pantile")]))
+    out = export(c, items)
+    tile = c.item("tile_type")
+    assert out[tile.source_id]["selectedPartId"] == tile.option_ids["Pantile"] and out[tile.source_id]["status"] == "filled"
+
+
+@needs_reonic
+def test_quality_checkboxes_are_ticked_only_when_every_photo_passes():
+    c = cl.load("reonic")
+    glare = PhotoReading(photo_id="P01")
+    glare.quality.usable, glare.quality.issues = False, ["glare on the display"]
+    ans = reconcile(c, [glare, PhotoReading(photo_id="P02")], TranscriptReading())["photo_quality_check"]
+    assert "No distracting reflections" not in ans.value and "Correct brightness (adjust the brightness settings)" in ans.value
+    assert "different angles" in ans.note and ans.evidence[0].photo_id == "P01"
+
+
+def test_one_photo_of_a_small_heater_does_not_overrule_a_confirmed_tank():
+    from copilot.flags import build_flags
+    from copilot.models import Finding
+    heater = photo("P01", "hot_water_supply", "Instantaneous water heater")
+    heater.findings = [Finding(code="no_hot_water_tank", confidence=0.9, evidence=Evidence(type="photo", photo_id="P01"))]
+    tank = photo("P02", "hot_water_supply", "Hot water tank")
+    items = reconcile(CHECKLIST, [heater, tank], TranscriptReading())
+    assert "no_hot_water_tank" not in {f.code for f in build_flags(CHECKLIST, items, [heater, tank], TranscriptReading())}
+    alone = reconcile(CHECKLIST, [heater], TranscriptReading())
+    assert "no_hot_water_tank" in {f.code for f in build_flags(CHECKLIST, alone, [heater], TranscriptReading())}

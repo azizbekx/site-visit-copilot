@@ -6,7 +6,7 @@ is just these rows grouped by field and by visit.
 from __future__ import annotations
 
 from copilot.models import Visit, VisitResult
-from copilot.providers.fake import label_key, labels
+from copilot.providers.fake import for_checklist, label_key, labels
 
 DONE = ("filled", "corrected")
 
@@ -22,6 +22,10 @@ def _row(kind: str, ref: str, expected, got, ok: bool, label: str = "") -> dict:
 
 
 def _check_item(result: VisitResult, item_id: str, exp: dict) -> dict:
+    if "or_twin" in exp:  # the same question is asked in two sections; an answer in either one counts
+        rows = [_check_item(result, i, {k: v for k, v in exp.items() if k != "or_twin"}) for i in (item_id, exp["or_twin"])]
+        best = next((r for r in rows if r["ok"]), rows[0])
+        return {**best, "ref": item_id}
     ans = result.items.get(item_id)
     got_value, got_status = (ans.value, ans.status) if ans else (None, "absent")
     if ans and ans.locked and ans.machine_status:  # a person changed it: score what the copilot had said
@@ -33,8 +37,15 @@ def _check_item(result: VisitResult, item_id: str, exp: dict) -> dict:
         ok = ok and got_status in DONE
     if "value" in exp:
         ok = ok and _same(got_value, exp["value"])
-    expected = exp.get("value", exp.get("status"))
-    got = got_value if "value" in exp and got_status in DONE else (got_status if "status" in exp else f"{got_value} ({got_status})")
+    if "value_in" in exp:  # more than one option is a fair reading of what was said
+        ok = ok and got_status in DONE and got_value in exp["value_in"]
+    if "contains" in exp:  # free text: the facts that must be in it
+        text = str(got_value or "").lower().replace(" ", "")
+        ok = ok and got_status in DONE and all(str(c).lower().replace(" ", "") in text for c in exp["contains"])
+    expected = exp.get("value", exp.get("value_in", exp.get("contains", exp.get("status"))))
+    if "contains" in exp:
+        expected = "text with " + ", ".join(map(str, exp["contains"]))
+    got = got_value if ({"value", "value_in", "contains"} & set(exp)) and got_status in DONE else (got_status if "status" in exp else f"{got_value} ({got_status})")
     return _row("item", item_id, expected, got, ok)
 
 
@@ -59,7 +70,8 @@ def _check_slots(visit: Visit, result: VisitResult) -> list[dict]:
         if not lab or lab.get("ambiguous"):
             continue
         got = by_id[photo.id].slots if photo.id in by_id else []
-        want, alt = set(lab.get("slots", [])), set(lab.get("alt_slots", []))
+        view = for_checklist(lab, visit.checklist)
+        want, alt = set(view.get("slots", [])), set(view.get("alt_slots", []))
         ok = set(got) <= want | alt and (not want or bool(set(got) & want))
         rows.append(_row("slot", photo.id, sorted(want) or "no slot", sorted(got) or "no slot", ok, f"{photo.id} ({key})"))
         usable_want = not lab.get("unusable", False)
