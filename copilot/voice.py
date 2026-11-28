@@ -32,7 +32,9 @@ def to_wav(audio: bytes) -> bytes:
     if ffmpeg is None:
         raise VoiceError("ffmpeg is not installed on the server")
     proc = subprocess.run(
-        [ffmpeg, "-hide_banner", "-loglevel", "error", "-i", "pipe:0", "-t", str(MAX_SECONDS),
+        # only stdin may be read: a crafted playlist inside the upload must not open local files or URLs
+        [ffmpeg, "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "pipe",
+         "-i", "pipe:0", "-t", str(MAX_SECONDS),
          "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le", "-f", "wav", "pipe:1"],
         input=audio, capture_output=True, timeout=60,
     )

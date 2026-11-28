@@ -99,3 +99,14 @@ def test_a_new_note_reads_only_the_new_segment(client):
     assert "1 new segment(s) read" in step["detail"] and "18 segments reused" in step["detail"]
     assert len(noted["result"]["transcript"]["statements"]) == before  # nothing lost, nothing duplicated
     assert "9 reused" in noted["result"]["trace"][0]["detail"]
+
+
+def test_limits_and_security_headers(client):
+    r = client.get("/api/status")
+    assert r.headers["X-Content-Type-Options"] == "nosniff" and r.headers["X-Frame-Options"] == "DENY"
+
+    assert client.post("/api/visits", data={"title": "x", "transcript": "a" * (api.MAX_TRANSCRIPT + 1)}).status_code == 413
+    assert client.post("/api/visits", files={"files": ("notes.txt", b"hello", "text/plain")}).status_code == 400
+
+    vid = client.post("/api/visits", data={"title": "limits", "transcript": "Customer: hello"}).json()["visit"]["id"]
+    assert client.post(f"/api/visits/{vid}/notes", json={"text": "x" * (api.MAX_NOTE + 1)}).status_code == 413

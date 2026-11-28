@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import os
+import warnings
 from functools import lru_cache
 from pathlib import Path
 
@@ -27,9 +28,35 @@ from evals.score import score_visit  # noqa: E402
 
 MAX_FILES = 40
 MAX_BYTES = 15 * 1024 * 1024
+MAX_TITLE = 200
+MAX_NOTE = 4_000                # one voice note or typed note
+MAX_TRANSCRIPT = 400_000        # Reonic's longest example transcript is about 60 kB
+Image.MAX_IMAGE_PIXELS = 60_000_000
+warnings.simplefilter("error", Image.DecompressionBombWarning)  # refuse images that expand to gigabytes
 WEB_DIST = Path(__file__).parent / "web" / "dist"
 
 app = FastAPI(title="Site Visit Copilot")
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "camera=(), geolocation=(), microphone=(self)",
+}
+
+
+@app.middleware("http")
+async def security_headers(request, call_next):
+    response = await call_next(request)
+    for k, v in SECURITY_HEADERS.items():
+        response.headers.setdefault(k, v)
+    return response
+
+
+def _limit(text: str, limit: int, what: str) -> str:
+    if len(text) > limit:
+        raise HTTPException(413, f"{what} is longer than {limit:,} characters")
+    return text
 
 
 def _visit(visit_id: str) -> Visit:
@@ -91,14 +118,17 @@ async def _read_uploads(files: list[UploadFile]) -> list[tuple[str, bytes]]:
         raise HTTPException(413, f"at most {MAX_FILES} photos per upload")
     out = []
     for f in files:
-        data = await f.read()
+        name = Path(f.filename or "photo.jpg").name
+        if Path(name).suffix.lower() not in store.IMAGE_EXT:
+            raise HTTPException(400, f"{name}: not a supported image type")
+        data = await f.read(MAX_BYTES + 1)
         if len(data) > MAX_BYTES:
-            raise HTTPException(413, f"{f.filename}: larger than 15 MB")
+            raise HTTPException(413, f"{name}: larger than 15 MB")
         try:
             Image.open(io.BytesIO(data)).verify()
         except Exception:
-            raise HTTPException(400, f"{f.filename}: not a readable image")
-        out.append((f.filename or "photo.jpg", data))
+            raise HTTPException(400, f"{name}: not a readable image")
+        out.append((name, data))
     return out
 
 
@@ -157,6 +187,8 @@ def run(visit_id: str, provider: str | None = None, fresh: bool = False) -> dict
 @app.post("/api/visits")
 async def create(title: str = Form(""), transcript: str = Form(""), provider: str | None = Form(None),
                  files: list[UploadFile] = File(default=[])) -> dict:
+    _limit(title, MAX_TITLE, "title")
+    _limit(transcript, MAX_TRANSCRIPT, "transcript")
     uploads = await _read_uploads(files)
     if not uploads and not transcript.strip():
         raise HTTPException(400, "add at least one photo or a transcript")
@@ -197,6 +229,8 @@ def add_note(visit_id: str, body: NoteBody, provider: str | None = None) -> dict
         raise HTTPException(400, "test visits are read-only; make a working copy first")
     if not body.text.strip():
         raise HTTPException(400, "empty note")
+    _limit(body.text, MAX_NOTE, "note")
+    _limit(body.speaker, MAX_TITLE, "speaker")
     store.add_segments(visit, body.text, body.speaker)
     return _payload(visit, _run(visit, provider))
 
@@ -204,7 +238,7 @@ def add_note(visit_id: str, body: NoteBody, provider: str | None = None) -> dict
 @app.post("/api/transcribe")
 async def transcribe(file: UploadFile = File(...)) -> dict:
     """Speech-to-text for a recorded voice note (Gradium). Returns the text for the consultant to check before it is added."""
-    audio = await file.read()
+    audio = await file.read(voice.MAX_AUDIO_BYTES + 1)
     if len(audio) > voice.MAX_AUDIO_BYTES:
         raise HTTPException(413, "recording is larger than 25 MB")
     try:

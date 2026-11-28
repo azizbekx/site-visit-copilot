@@ -13,8 +13,9 @@ An installer's consultant visits a home, takes photos and talks to the homeowner
 | Photos and conversation read by Gemini (`gemini-3.5-flash`) | Working |
 | Voice notes with Gradium speech-to-text | Working: record or upload, check the text, add it to the visit. About 5 s to transcribe and 7 s to update the checklist, because only the new segment is read |
 | Evidence per answer, conflict resolution, add photo, add note, scoreboard | Working |
-| Offline tests | 37 |
-| ClickHouse storage, Vonage SMS, Aikido scan | Not started |
+| Offline tests | 38 |
+| Aikido security scanning | Connected to the GitHub repository. Before its first report we also ran `npm audit` and `pip-audit` (no known vulnerabilities) and searched the git history for secrets (none) |
+| ClickHouse storage, Vonage SMS | Not started |
 
 ## Results
 
@@ -136,8 +137,16 @@ tests/           offline tests
 - Nine visits is a small test set and the photos are AI-generated.
 - Conditional blocks and items (`conditionalAction`) are parsed but not yet evaluated; the example checklist has none.
 - A 300-segment transcript takes about 30 seconds to read the first time; results are cached afterwards.
-- No login yet; do not deploy it publicly with real customer data.
+- No login yet; do not deploy it publicly with real customer data. Anyone who can reach the server can start Gemini runs on its key.
+
+## Security
+
+- API keys live only in `.env`, which is never committed.
+- Uploads: at most 40 photos of 15 MB each, image types only, checked by decoding, stored under neutral ids (never the uploaded file name). Images that would expand past 60 million pixels are refused.
+- Voice notes: ffmpeg may read only the uploaded bytes (`-protocol_whitelist pipe`), so a crafted playlist cannot open local files or URLs.
+- Text sent to the model is size-limited: notes 4,000 characters, transcripts 400,000.
+- Responses carry `nosniff`, `X-Frame-Options: DENY` and a strict referrer policy.
 
 ## Tools used
 
-Google Gemini (photo and transcript reading), Gradium (speech-to-text), FastAPI, Pydantic, Pillow, httpx, ffmpeg, React, Vite, Tailwind CSS, lucide-react, pytest. Built with Claude Code.
+Google Gemini (photo and transcript reading), Gradium (speech-to-text), Aikido (security scanning), FastAPI, Pydantic, Pillow, httpx, ffmpeg, React, Vite, Tailwind CSS, lucide-react, pytest. Built with Claude Code.
