@@ -422,37 +422,119 @@ def _lan_ip() -> str | None:
         return None
 
 
-class PhotoRequestBody(BaseModel):
+class RequestSlot(BaseModel):
     item_id: str
-    slot_label: str
+    label: str
+    kind: str = "photo"  # "photo" | "info"
+    item_type: str = "Image"
+    options: list[str] = []
+    zone_label: str | None = None
+
+
+class PhotoRequestBody(BaseModel):
+    item_id: str | None = None
+    slot_label: str | None = None
+    items: list[RequestSlot] = []
+    custom_note: str | None = None
+
+
+class RequestAnswerBody(BaseModel):
+    item_id: str
+    value: str | list[str]
+
+
+def _normalize_request_items(body: PhotoRequestBody, checklist: cl.Checklist) -> list[dict]:
+    if body.items:
+        raw = body.items
+    elif body.item_id and body.slot_label:
+        ci = checklist.item(body.item_id)
+        is_photo = (ci.type == "Image") if ci else True
+        raw = [
+            RequestSlot(
+                item_id=body.item_id,
+                label=body.slot_label,
+                kind="photo" if is_photo else "info",
+                item_type=ci.type if ci else "Image",
+                options=list(ci.options) if ci else [],
+            )
+        ]
+    else:
+        raise HTTPException(400, "select at least one missing item to request")
+
+    out: list[dict] = []
+    seen: set[str] = set()
+    for slot in raw:
+        if slot.item_id in seen:
+            continue
+        seen.add(slot.item_id)
+        ci = checklist.item(slot.item_id)
+        item_type = ci.type if ci else slot.item_type
+        kind = "photo" if item_type == "Image" or slot.kind == "photo" and not ci else "info"
+        options = list(ci.options) if ci and ci.options else list(slot.options)
+        out.append({
+            "item_id": slot.item_id,
+            "label": slot.label or (ci.label if ci else slot.item_id),
+            "kind": kind,
+            "item_type": item_type,
+            "options": options,
+            "zone_label": slot.zone_label,
+            "status": "pending",
+            "photo_id": None,
+            "answer": None,
+        })
+    return out
+
+
+def _sync_request_status(req: dict) -> None:
+    items = req.get("items") or []
+    if not items:
+        return
+    done = all(it.get("status") in ("uploaded", "answered") for it in items)
+    req["status"] = "uploaded" if done else "pending"
 
 
 @app.post("/api/visits/{visit_id}/request-photo")
 def create_photo_request(visit_id: str, body: PhotoRequestBody, request: Request) -> dict:
-    """Create a live upload link/QR so a homeowner can snap a missing photo from their phone."""
+    """Create one unified upload & follow-up link/QR for one or many missing items."""
     visit = _visit(visit_id)
     if visit.kind == "test":
         # create a working copy upfront so the test visit remains immutable while the live demo updates it
         visit = store.copy_to_upload(visit)
         _run(visit)
+    checklist = _checklist(visit)
+    req_items = _normalize_request_items(body, checklist)
     token = secrets.token_urlsafe(8)
     base = str(request.base_url).rstrip("/")
     lan_ip = _lan_ip()
     port = request.url.port
     lan_url = f"http://{lan_ip}:{port}/request/{token}" if lan_ip and request.url.hostname in ("localhost", "127.0.0.1") and port else f"{base}/request/{token}"
     local_url = f"{base}/request/{token}"
-    message = (
-        f"Hi! Regarding your upcoming solar & heat pump offer ({overview.customer_name(visit.title)[0]}): "
-        f"we're missing one quick photo so our planner can finish your quote without a second visit:\n\n"
-        f"• {body.slot_label}\n\n"
-        f"You can snap and upload it directly here: {lan_url}"
+    customer = overview.customer_name(visit.title)[0]
+    bullets = "\n".join(
+        f"• {it['label']} ({'photo' if it['kind'] == 'photo' else 'quick answer'})"
+        for it in req_items
     )
+    intro = (
+        "we're missing one quick photo so our planner can finish your quote without a second visit:"
+        if len(req_items) == 1 and req_items[0]["kind"] == "photo"
+        else f"we just need {len(req_items)} quick details so our planner can finish your quote without a second visit:"
+    )
+    note_line = f"\n\nNote: {body.custom_note.strip()}" if body.custom_note and body.custom_note.strip() else ""
+    message = (
+        f"Hi! Regarding your upcoming solar & heat pump offer ({customer}): "
+        f"{intro}\n\n"
+        f"{bullets}{note_line}\n\n"
+        f"You can submit everything in one quick form here: {lan_url}"
+    )
+    summary_label = req_items[0]["label"] if len(req_items) == 1 else f"{len(req_items)} missing items"
     return state.save_request({
         "token": token,
         "visit_id": visit.id,
         "visit_title": visit.title,
-        "item_id": body.item_id,
-        "slot_label": body.slot_label,
+        "item_id": req_items[0]["item_id"],
+        "slot_label": summary_label,
+        "items": req_items,
+        "custom_note": (body.custom_note or "").strip() or None,
         "status": "pending",
         "photo_id": None,
         "url": local_url,
@@ -481,98 +563,286 @@ def get_photo_request_qr(token: str):
 
 @app.get("/request/{token}", response_class=HTMLResponse)
 def homeowner_upload_page(token: str):
-    """Standalone mobile-first upload page the homeowner opens by scanning the QR code or tapping the SMS link."""
+    """Standalone mobile-first form where the homeowner submits all missing photos & answers in one place."""
     req = state.get_request(token)
     if not req:
-        return HTMLResponse("<h2>This upload link has expired.</h2>", status_code=404)
-    slot = html.escape(req["slot_label"])
+        return HTMLResponse("<h2>This follow-up link has expired.</h2>", status_code=404)
+    req_items = req.get("items") or [
+        {
+            "item_id": req["item_id"],
+            "label": req["slot_label"],
+            "kind": "photo",
+            "item_type": "Image",
+            "options": [],
+            "zone_label": None,
+            "status": req.get("status", "pending"),
+            "photo_id": req.get("photo_id"),
+            "answer": None,
+        }
+    ]
     title = html.escape(overview.customer_name(req["visit_title"])[0])
     tok = html.escape(token)
+    custom_note = html.escape(req.get("custom_note") or "")
+    items_json = json.dumps(req_items).replace("</", "<\\/")
+    heading = "One quick photo needed" if len(req_items) == 1 and req_items[0]["kind"] == "photo" else f"{len(req_items)} quick details needed"
     return HTMLResponse(f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>Upload Missing Photo · Site Visit Copilot</title>
+<title>Site Visit Follow-Up · Site Visit Copilot</title>
 <style>
   * {{ box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; }}
   body {{ margin: 0; min-height: 100vh; background: linear-gradient(160deg, #07122B 0%, #0E2356 100%); color: #fff; display: flex; align-items: center; justify-content: center; padding: 20px; }}
-  .card {{ width: 100%; max-width: 420px; background: #fff; color: #0F172A; border-radius: 20px; padding: 28px 24px; box-shadow: 0 24px 60px rgba(0,0,0,0.35); }}
-  .brand {{ display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; color: #1E4FD8; letter-spacing: 0.02em; text-transform: uppercase; }}
-  h1 {{ margin: 14px 0 8px; font-size: 22px; line-height: 1.25; }}
-  p {{ margin: 0; color: #475569; font-size: 15px; line-height: 1.5; }}
-  .slot {{ margin: 18px 0; padding: 14px 16px; background: #EFF4FF; border: 1px solid #C7D9FF; border-radius: 12px; color: #102A6B; font-weight: 600; font-size: 16px; }}
-  .btn {{ display: flex; align-items: center; justify-content: center; width: 100%; padding: 15px 18px; border: 0; border-radius: 12px; background: #1E4FD8; color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; }}
+  .card {{ width: 100%; max-width: 460px; background: #fff; color: #0F172A; border-radius: 20px; padding: 26px 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.35); }}
+  .top {{ display: flex; align-items: center; justify-content: space-between; gap: 8px; }}
+  .brand {{ font-weight: 700; font-size: 12px; color: #1E4FD8; letter-spacing: 0.03em; text-transform: uppercase; }}
+  .progress {{ font-size: 12px; font-weight: 700; color: #0B1A3C; background: #EFF4FF; border-radius: 999px; padding: 4px 10px; }}
+  h1 {{ margin: 12px 0 6px; font-size: 21px; line-height: 1.25; }}
+  p.sub {{ margin: 0 0 14px; color: #475569; font-size: 14px; line-height: 1.45; }}
+  .note {{ margin: 0 0 14px; padding: 10px 12px; background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 10px; color: #92400E; font-size: 13px; }}
+  .items {{ display: flex; flex-direction: column; gap: 12px; }}
+  .slot {{ padding: 14px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 14px; transition: all 150ms ease; }}
+  .slot.done {{ background: #ECFDF5; border-color: #A7F3D0; }}
+  .slot-head {{ display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 10px; }}
+  .slot-title {{ font-weight: 700; font-size: 15px; color: #0B1A3C; }}
+  .slot-zone {{ font-size: 11px; color: #64748B; margin-top: 2px; }}
+  .badge {{ font-size: 11px; font-weight: 700; border-radius: 999px; padding: 3px 9px; white-space: nowrap; }}
+  .badge.pending {{ background: #FEF3C7; color: #92400E; }}
+  .badge.ok {{ background: #059669; color: #fff; }}
+  .btn {{ display: flex; align-items: center; justify-content: center; width: 100%; padding: 12px 14px; border: 0; border-radius: 10px; background: #1E4FD8; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }}
   .btn:disabled {{ opacity: 0.6; }}
-  .tips {{ margin-top: 16px; font-size: 13px; color: #64748B; }}
-  .done {{ display: none; text-align: center; padding: 12px 0; }}
-  .done h2 {{ color: #047857; margin: 10px 0 6px; }}
-  #err {{ color: #BE123C; font-size: 14px; margin-top: 12px; display: none; }}
+  .opts {{ display: flex; flex-wrap: wrap; gap: 7px; }}
+  .opt {{ padding: 9px 12px; border-radius: 10px; border: 1px solid #CBD5E1; background: #fff; color: #0F172A; font-size: 13px; font-weight: 600; cursor: pointer; }}
+  .opt.on {{ border-color: #1E4FD8; background: #EFF4FF; color: #1E4FD8; }}
+  .input-row {{ display: flex; gap: 8px; }}
+  .input-row input {{ flex: 1; padding: 10px 12px; border: 1px solid #CBD5E1; border-radius: 10px; font-size: 14px; }}
+  .input-row button {{ padding: 10px 14px; border: 0; border-radius: 10px; background: #1E4FD8; color: #fff; font-weight: 600; cursor: pointer; }}
+  .err {{ color: #BE123C; font-size: 13px; margin-top: 8px; display: none; }}
+  .tips {{ margin-top: 14px; font-size: 12px; color: #64748B; text-align: center; }}
+  .done-box {{ display: none; text-align: center; padding: 18px 4px; }}
+  .done-box h2 {{ color: #047857; margin: 10px 0 6px; }}
 </style>
 </head>
 <body>
   <div class="card">
-    <div class="brand">Site Visit Copilot · {title}</div>
-    <div id="form-box">
-      <h1>One quick photo needed</h1>
-      <p>Your installer needs this photo to finalize your quote without scheduling a second visit:</p>
-      <div class="slot">{slot}</div>
-      <input id="file" type="file" accept="image/*" capture="environment" style="display:none" />
-      <button id="btn" class="btn" onclick="document.getElementById('file').click()">Take or Choose Photo</button>
-      <div id="err"></div>
-      <div class="tips">Tip: Stand back enough so labels and surroundings are sharp and without flash glare.</div>
+    <div class="top">
+      <div class="brand">Site Visit Copilot · {title}</div>
+      <div id="prog" class="progress"></div>
     </div>
-    <div id="done" class="done">
+    <div id="form-box">
+      <h1>{heading}</h1>
+      <p class="sub">Complete these items in one place so your installer can finish your quote without scheduling a second visit.</p>
+      {f'<div class="note">{custom_note}</div>' if custom_note else ''}
+      <div id="items" class="items"></div>
+      <div class="tips">Tip: For photos, step back slightly so labels and surroundings are sharp without flash glare.</div>
+    </div>
+    <div id="done" class="done-box">
       <div style="font-size:44px">✓</div>
-      <h2>Photo received!</h2>
-      <p>Your installer's checklist is updating right now. You can close this page.</p>
+      <h2>Everything received!</h2>
+      <p class="sub">Your installer's checklist is updating right now. You can close this page.</p>
     </div>
   </div>
 <script>
-const input = document.getElementById('file');
-const btn = document.getElementById('btn');
-const err = document.getElementById('err');
-input.addEventListener('change', async () => {{
-  const f = input.files[0];
-  if (!f) return;
-  err.style.display = 'none';
-  btn.disabled = true;
-  btn.textContent = 'Uploading & checking photo…';
-  try {{
-    const fd = new FormData();
-    fd.append('file', f);
-    const res = await fetch('/api/request/{tok}/upload', {{ method: 'POST', body: fd }});
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || 'Upload failed');
+const TOKEN = '{tok}';
+const state = {items_json};
+const multiSel = {{}};
+
+function isDone(it) {{ return it.status === 'uploaded' || it.status === 'answered'; }}
+
+function render() {{
+  const doneCount = state.filter(isDone).length;
+  document.getElementById('prog').textContent = doneCount + ' / ' + state.length + ' done';
+  if (doneCount === state.length && state.length > 0) {{
     document.getElementById('form-box').style.display = 'none';
     document.getElementById('done').style.display = 'block';
-  }} catch (e) {{
-    err.textContent = e.message;
-    err.style.display = 'block';
-    btn.disabled = false;
-    btn.textContent = 'Try again';
+    return;
   }}
-}});
+  const root = document.getElementById('items');
+  root.innerHTML = '';
+  state.forEach((it, idx) => {{
+    const card = document.createElement('div');
+    card.className = 'slot' + (isDone(it) ? ' done' : '');
+    const head = document.createElement('div');
+    head.className = 'slot-head';
+    head.innerHTML = '<div><div class="slot-title"></div>' + (it.zone_label ? '<div class="slot-zone"></div>' : '') + '</div>' +
+      '<span class="badge ' + (isDone(it) ? 'ok' : 'pending') + '">' + (isDone(it) ? '✓ Received' : (it.kind === 'photo' ? 'Photo' : 'Question')) + '</span>';
+    head.querySelector('.slot-title').textContent = it.label;
+    if (it.zone_label) head.querySelector('.slot-zone').textContent = it.zone_label;
+    card.appendChild(head);
+
+    if (isDone(it)) {{
+      const summary = document.createElement('div');
+      summary.style.cssText = 'font-size:13px;color:#065F46;font-weight:500;';
+      summary.textContent = it.kind === 'photo' ? 'Photo uploaded and sent to your planner.' : ('Answered: ' + (Array.isArray(it.answer) ? it.answer.join(', ') : (it.answer || 'Saved')));
+      card.appendChild(summary);
+    }} else if (it.kind === 'photo') {{
+      const inp = document.createElement('input');
+      inp.type = 'file'; inp.accept = 'image/*'; inp.capture = 'environment'; inp.style.display = 'none';
+      const btn = document.createElement('button');
+      btn.className = 'btn'; btn.type = 'button'; btn.textContent = 'Take or Choose Photo';
+      const err = document.createElement('div'); err.className = 'err';
+      btn.onclick = () => inp.click();
+      inp.onchange = async () => {{
+        const f = inp.files[0]; if (!f) return;
+        err.style.display = 'none'; btn.disabled = true; btn.textContent = 'Uploading & checking photo…';
+        try {{
+          const fd = new FormData();
+          fd.append('file', f);
+          fd.append('item_id', it.item_id);
+          const res = await fetch('/api/request/' + TOKEN + '/upload', {{ method: 'POST', body: fd }});
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || 'Upload failed');
+          state[idx].status = 'uploaded';
+          state[idx].photo_id = data.photo_id;
+          render();
+        }} catch (e) {{
+          err.textContent = e.message; err.style.display = 'block';
+          btn.disabled = false; btn.textContent = 'Try again';
+        }}
+      }};
+      card.append(inp, btn, err);
+    }} else if (it.item_type === 'Radio' && it.options && it.options.length) {{
+      const opts = document.createElement('div'); opts.className = 'opts';
+      const err = document.createElement('div'); err.className = 'err';
+      it.options.forEach((o) => {{
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'opt'; b.textContent = o;
+        b.onclick = async () => {{
+          err.style.display = 'none'; b.disabled = true;
+          try {{
+            const res = await fetch('/api/request/' + TOKEN + '/answer', {{
+              method: 'POST', headers: {{ 'Content-Type': 'application/json' }},
+              body: JSON.stringify({{ item_id: it.item_id, value: o }})
+            }});
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || 'Could not save');
+            state[idx].status = 'answered'; state[idx].answer = o;
+            render();
+          }} catch (e) {{ err.textContent = e.message; err.style.display = 'block'; b.disabled = false; }}
+        }};
+        opts.appendChild(b);
+      }});
+      card.append(opts, err);
+    }} else if (it.item_type === 'Checkbox' && it.options && it.options.length) {{
+      const sel = multiSel[it.item_id] || (multiSel[it.item_id] = []);
+      const opts = document.createElement('div'); opts.className = 'opts';
+      const err = document.createElement('div'); err.className = 'err';
+      it.options.forEach((o) => {{
+        const b = document.createElement('button'); b.type = 'button';
+        b.className = 'opt' + (sel.includes(o) ? ' on' : ''); b.textContent = o;
+        b.onclick = () => {{
+          const i = sel.indexOf(o); if (i >= 0) sel.splice(i, 1); else sel.push(o);
+          render();
+        }};
+        opts.appendChild(b);
+      }});
+      const save = document.createElement('button');
+      save.type = 'button'; save.className = 'btn'; save.style.marginTop = '10px';
+      save.textContent = 'Save selection'; save.disabled = !sel.length;
+      save.onclick = async () => {{
+        save.disabled = true; err.style.display = 'none';
+        try {{
+          const res = await fetch('/api/request/' + TOKEN + '/answer', {{
+            method: 'POST', headers: {{ 'Content-Type': 'application/json' }},
+            body: JSON.stringify({{ item_id: it.item_id, value: sel }})
+          }});
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || 'Could not save');
+          state[idx].status = 'answered'; state[idx].answer = [...sel];
+          render();
+        }} catch (e) {{ err.textContent = e.message; err.style.display = 'block'; save.disabled = false; }}
+      }};
+      card.append(opts, save, err);
+    }} else {{
+      const row = document.createElement('div'); row.className = 'input-row';
+      const inp = document.createElement('input'); inp.type = 'text'; inp.placeholder = 'Type your answer…';
+      const save = document.createElement('button'); save.type = 'button'; save.textContent = 'Send';
+      const err = document.createElement('div'); err.className = 'err';
+      save.onclick = async () => {{
+        if (!inp.value.trim()) return;
+        save.disabled = true; err.style.display = 'none';
+        try {{
+          const res = await fetch('/api/request/' + TOKEN + '/answer', {{
+            method: 'POST', headers: {{ 'Content-Type': 'application/json' }},
+            body: JSON.stringify({{ item_id: it.item_id, value: inp.value.trim() }})
+          }});
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || 'Could not save');
+          state[idx].status = 'answered'; state[idx].answer = inp.value.trim();
+          render();
+        }} catch (e) {{ err.textContent = e.message; err.style.display = 'block'; save.disabled = false; }}
+      }};
+      row.append(inp, save);
+      card.append(row, err);
+    }}
+    root.appendChild(card);
+  }});
+}}
+render();
 </script>
 </body>
 </html>""")
 
 
 @app.post("/api/request/{token}/upload")
-async def fulfill_photo_request(token: str, file: UploadFile = File(...), provider: str | None = None) -> dict:
+async def fulfill_photo_request(
+    token: str,
+    file: UploadFile = File(...),
+    item_id: str | None = Form(default=None),
+    provider: str | None = None,
+) -> dict:
     req = state.get_request(token)
     if not req:
         raise HTTPException(404, "photo request not found")
+    req_items = req.get("items") or []
+    target_id = item_id
+    if not target_id:
+        pending_photo = next((it["item_id"] for it in req_items if it.get("kind") == "photo" and it.get("status") == "pending"), None)
+        target_id = pending_photo or req["item_id"]
     uploads = await _read_uploads([file])
     visit = _visit(req["visit_id"])
     for name, data in uploads:
-        store.add_photo(visit, name, data, requested_slot=req["item_id"])  # filed under the slot it was asked for
+        store.add_photo(visit, name, data, requested_slot=target_id)  # filed under the slot it was asked for
     saved = _saved(visit)
     result = _run(visit, provider or (saved.provider if saved else None))
-    req["status"] = "uploaded"
-    req["photo_id"] = visit.photos[-1].id
+    photo_id = visit.photos[-1].id
+    for it in req_items:
+        if it["item_id"] == target_id:
+            it["status"] = "uploaded"
+            it["photo_id"] = photo_id
+    req["photo_id"] = photo_id
+    if req_items:
+        _sync_request_status(req)
+    else:
+        req["status"] = "uploaded"
     state.save_request(req)
-    return {"status": "uploaded", "visit_id": visit.id, "photo_id": req["photo_id"], "flags": len(result.flags)}
+    return {"status": "uploaded", "visit_id": visit.id, "item_id": target_id, "photo_id": photo_id, "flags": len(result.flags)}
+
+
+@app.post("/api/request/{token}/answer")
+def fulfill_info_request(token: str, body: RequestAnswerBody) -> dict:
+    req = state.get_request(token)
+    if not req:
+        raise HTTPException(404, "photo request not found")
+    req_items = req.get("items") or []
+    target = next((it for it in req_items if it["item_id"] == body.item_id), None)
+    if not target:
+        raise HTTPException(404, "item not in this request")
+    visit = _visit(req["visit_id"])
+    checklist = _checklist(visit)
+    # Record the customer's follow-up message in the visit transcript so it appears in the chat thread too
+    val_text = ", ".join(body.value) if isinstance(body.value, list) else str(body.value)
+    store.add_segments(visit, f"{target['label']}: {val_text}", "Homeowner (follow-up form)")
+    try:
+        result = correct_item(_result(visit), checklist, visit, body.item_id, body.value)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    store.save_result(result)
+    target["status"] = "answered"
+    target["answer"] = body.value
+    _sync_request_status(req)
+    state.save_request(req)
+    return {"status": "answered", "visit_id": visit.id, "item_id": body.item_id, "value": body.value}
 
 
 @app.delete("/api/visits/{visit_id}")

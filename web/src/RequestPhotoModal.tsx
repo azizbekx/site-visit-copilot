@@ -1,62 +1,338 @@
-import { Check, CheckCircle2, Copy, ExternalLink, Loader2, Smartphone } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { api, type PhotoRequest } from './api'
+import {
+  Camera,
+  Check,
+  CheckCircle2,
+  Copy,
+  ExternalLink,
+  Loader2,
+  MessageSquareText,
+  Send,
+  Smartphone,
+  Sparkles,
+} from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { api, type PhotoRequest, type RequestSlotInput } from './api'
 import { Button, Modal } from './ui'
 
+export interface MissingCandidate extends RequestSlotInput {
+  required: boolean
+}
+
 export function RequestPhotoModal({
-  request,
+  visitId,
+  customerName,
+  missingItems,
+  initialFocusItemId,
+  existingRequest,
   onClose,
+  onProgress,
   onFulfilled,
 }: {
-  request: PhotoRequest
+  visitId: string
+  customerName: string
+  missingItems: MissingCandidate[]
+  initialFocusItemId?: string | null
+  existingRequest?: PhotoRequest | null
   onClose: () => void
-  onFulfilled: (visitId: string, photoId: string) => void
+  onProgress?: (visitId: string) => void
+  onFulfilled: (visitId: string) => void
 }) {
-  const [status, setStatus] = useState<'pending' | 'uploaded'>(request.status)
+  const [request, setRequest] = useState<PhotoRequest | null>(existingRequest ?? null)
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => {
+    // Common sense default: pre-select ALL missing items so the homeowner gets ONE single form instead of 3 separate links
+    if (missingItems.length > 0) return missingItems.map((m) => m.item_id)
+    return initialFocusItemId ? [initialFocusItemId] : []
+  })
+  const [customNote, setCustomNote] = useState('')
+  const [creating, setCreating] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const prevDoneCountRef = useRef(0)
 
+  const itemsState = useMemo(() => {
+    if (!request) return []
+    if (request.items && request.items.length > 0) return request.items
+    return [
+      {
+        item_id: request.item_id,
+        label: request.slot_label,
+        kind: 'photo' as const,
+        item_type: 'Image',
+        options: [],
+        zone_label: null,
+        status: request.status === 'uploaded' ? ('uploaded' as const) : ('pending' as const),
+        photo_id: request.photo_id,
+        answer: null,
+      },
+    ]
+  }, [request])
+
+  const doneCount = itemsState.filter((i) => i.status === 'uploaded' || i.status === 'answered').length
+  const allDone = request?.status === 'uploaded' || (itemsState.length > 0 && doneCount === itemsState.length)
+
+  // Poll live status while waiting for homeowner submissions
   useEffect(() => {
-    if (status === 'uploaded') return
+    if (!request || allDone) return
     const timer = window.setInterval(async () => {
       try {
         const latest = await api.pollPhotoRequest(request.token)
-        if (latest.status === 'uploaded' && latest.photo_id) {
-          setStatus('uploaded')
+        setRequest(latest)
+        const latestItems = latest.items ?? []
+        const latestDone = latestItems.filter((i) => i.status === 'uploaded' || i.status === 'answered').length
+        if (latestDone > prevDoneCountRef.current) {
+          prevDoneCountRef.current = latestDone
+          onProgress?.(latest.visit_id)
+        }
+        if (latest.status === 'uploaded') {
           window.clearInterval(timer)
-          setTimeout(() => onFulfilled(latest.visit_id, latest.photo_id!), 900)
+          setTimeout(() => onFulfilled(latest.visit_id), 950)
         }
       } catch {
         /* keep polling */
       }
     }, 1500)
     return () => window.clearInterval(timer)
-  }, [request.token, status, onFulfilled])
+  }, [request, allDone, onProgress, onFulfilled])
+
+  const toggleItem = (id: string) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  }
+
+  const handleCreate = async () => {
+    const chosen = missingItems.filter((m) => selectedIds.includes(m.item_id))
+    if (!chosen.length) return
+    setCreating(true)
+    setError(null)
+    try {
+      const req = await api.requestItems(
+        visitId,
+        chosen.map(({ item_id, label, kind, item_type, options, zone_label }) => ({
+          item_id,
+          label,
+          kind,
+          item_type,
+          options,
+          zone_label,
+        })),
+        customNote.trim() || undefined,
+      )
+      setRequest(req)
+      if (req.visit_id !== visitId) {
+        onProgress?.(req.visit_id)
+      }
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setCreating(false)
+    }
+  }
 
   const copyMessage = async () => {
+    if (!request) return
     await navigator.clipboard.writeText(request.message)
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
   }
 
+  const photoItems = missingItems.filter((m) => m.kind === 'photo')
+  const infoItems = missingItems.filter((m) => m.kind === 'info')
+
   return (
-    <Modal title="Request Missing Photo from Homeowner" onClose={onClose} wide>
-      {status === 'uploaded' ? (
+    <Modal
+      title={
+        request
+          ? `Homeowner Follow-Up Link (${doneCount}/${itemsState.length} received)`
+          : `Ask ${customerName || 'Homeowner'} in One Form`
+      }
+      onClose={onClose}
+      wide
+    >
+      {!request ? (
+        /* PHASE 1: Single unified form builder for all missing items */
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200/80 bg-[#EFF4FF]/70 px-3.5 py-2.5">
+            <div className="text-xs text-[#0B1A3C]">
+              <span className="font-bold">Bundle everything into one link.</span>{' '}
+              <span className="text-slate-600">
+                {customerName || 'The homeowner'} gets one simple mobile page to upload photos &amp; answer missing details—no back-and-forth.
+              </span>
+            </div>
+            {missingItems.length > 1 && (
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setSelectedIds(missingItems.map((m) => m.item_id))}
+                  className="rounded-md bg-white px-2 py-1 text-[#1E4FD8] ring-1 ring-blue-200 hover:bg-blue-50"
+                >
+                  All missing ({missingItems.length})
+                </button>
+                {initialFocusItemId && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedIds([initialFocusItemId])}
+                    className="rounded-md bg-white px-2 py-1 text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"
+                  >
+                    Only selected
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            {/* Missing Photos Column */}
+            <div className="space-y-2">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-slate-500 uppercase">
+                <Camera size={12} className="text-amber-600" />
+                Missing photos ({photoItems.length})
+              </div>
+              {photoItems.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-slate-200 p-3 text-xs text-slate-400">
+                  No required photos missing.
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {photoItems.map((m) => {
+                    const on = selectedIds.includes(m.item_id)
+                    const focused = initialFocusItemId === m.item_id
+                    return (
+                      <label
+                        key={m.item_id}
+                        className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-2.5 transition ${
+                          on
+                            ? 'border-[#1E4FD8]/60 bg-[#EFF4FF]/50'
+                            : 'border-slate-200 bg-white hover:border-slate-300'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={on}
+                          onChange={() => toggleItem(m.item_id)}
+                          className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-[#1E4FD8]"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate text-xs font-semibold text-[#0B1A3C]">{m.label}</span>
+                            {focused && (
+                              <span className="rounded bg-[#1E4FD8] px-1.5 py-0.2 text-[9px] font-semibold text-white">
+                                Selected
+                              </span>
+                            )}
+                          </div>
+                          {m.zone_label && <div className="mt-0.5 text-[11px] text-slate-500">{m.zone_label}</div>}
+                        </div>
+                      </label>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Missing Questions / Details Column */}
+            <div className="space-y-2">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-slate-500 uppercase">
+                <MessageSquareText size={12} className="text-[#1E4FD8]" />
+                Missing details ({infoItems.length})
+              </div>
+              {infoItems.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-slate-200 p-3 text-xs text-slate-400">
+                  All required questions are already answered.
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {infoItems.map((m) => {
+                    const on = selectedIds.includes(m.item_id)
+                    const focused = initialFocusItemId === m.item_id
+                    return (
+                      <label
+                        key={m.item_id}
+                        className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-2.5 transition ${
+                          on
+                            ? 'border-[#1E4FD8]/60 bg-[#EFF4FF]/50'
+                            : 'border-slate-200 bg-white hover:border-slate-300'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={on}
+                          onChange={() => toggleItem(m.item_id)}
+                          className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-[#1E4FD8]"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="truncate text-xs font-semibold text-[#0B1A3C]">{m.label}</span>
+                            {focused && (
+                              <span className="rounded bg-[#1E4FD8] px-1.5 py-0.2 text-[9px] font-semibold text-white">
+                                Selected
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-0.5 text-[11px] text-slate-500">
+                            {m.zone_label ? `${m.zone_label} · ` : ''}
+                            {m.options && m.options.length > 0 ? `Tap choice (${m.options.length} options)` : 'Short text reply'}
+                          </div>
+                        </div>
+                      </label>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <label className="block">
+            <span className="text-xs font-semibold text-slate-700">Optional personal note for {customerName || 'the homeowner'}</span>
+            <input
+              value={customNote}
+              onChange={(e) => setCustomNote(e.target.value)}
+              placeholder="e.g. The connection box is behind the cellar shelves — a quick straight-on shot is perfect."
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-[#1E4FD8] focus:ring-2 focus:ring-[#1E4FD8]/15"
+            />
+          </label>
+
+          {error && <p className="text-xs font-medium text-rose-600">{error}</p>}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+            <span className="text-xs text-slate-500">
+              {selectedIds.length} item{selectedIds.length === 1 ? '' : 's'} will be combined into 1 mobile link &amp; QR code.
+            </span>
+            <div className="flex items-center gap-2">
+              <Button onClick={onClose}>Cancel</Button>
+              <Button primary disabled={creating || selectedIds.length === 0} onClick={handleCreate}>
+                {creating ? (
+                  <>
+                    <Loader2 size={14} className="animate-spin" />Creating link…
+                  </>
+                ) : (
+                  <>
+                    <Send size={14} />Create 1 form for {selectedIds.length} item{selectedIds.length === 1 ? '' : 's'}
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : allDone ? (
+        /* PHASE 3: All items received! */
         <div className="flex flex-col items-center py-8 text-center">
           <div className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
             <CheckCircle2 size={32} />
           </div>
-          <h3 className="mt-4 text-lg font-semibold text-slate-900">Photo received from homeowner!</h3>
+          <h3 className="mt-4 text-lg font-semibold text-slate-900">
+            All {itemsState.length} item{itemsState.length === 1 ? '' : 's'} received!
+          </h3>
           <p className="mt-1 text-sm text-slate-600">
-            Gemini just analyzed the new photo and updated the checklist automatically.
+            Your checklist and house overview have updated automatically.
           </p>
         </div>
       ) : (
+        /* PHASE 2: Share single QR/link & watch live per-item updates */
         <div className="grid gap-6 md:grid-cols-[240px_minmax(0,1fr)]">
           <div className="flex flex-col items-center rounded-xl border border-slate-200 bg-[#F4F7FB] p-4 text-center">
             <div className="overflow-hidden rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
               <img
                 src={`/api/request/${request.token}/qr.svg`}
-                alt="QR code to upload missing photo"
+                alt="QR code for homeowner follow-up form"
                 className="h-44 w-44"
               />
             </div>
@@ -65,26 +341,63 @@ export function RequestPhotoModal({
               Scan on phone to test live
             </div>
             <p className="mt-1 text-[11px] text-slate-500">
-              Any photo snapped on mobile flows straight into this visit and clears the gap in real time.
+              Every photo or answer submitted on mobile updates this visit in real time.
             </p>
           </div>
 
           <div className="flex flex-col justify-between space-y-4">
-            <div>
-              <div className="inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900 ring-1 ring-amber-200 ring-inset">
-                <Loader2 size={12} className="animate-spin text-amber-600" />
-                Waiting for photo: {request.slot_label}
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900 ring-1 ring-amber-200 ring-inset">
+                  <Loader2 size={12} className="animate-spin text-amber-600" />
+                  Waiting on homeowner ({doneCount}/{itemsState.length} received)
+                </div>
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700">
+                  <Sparkles size={12} />1 link for all missing items
+                </span>
               </div>
-              <p className="mt-3 text-sm text-slate-600">
-                Avoid scheduling a €250–€400 second site visit. Send this one-tap upload link to the homeowner via WhatsApp or SMS:
-              </p>
 
-              <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm whitespace-pre-wrap text-slate-800">
+              {/* Live per-item progress chips */}
+              <div className="space-y-1.5">
+                {itemsState.map((it) => {
+                  const done = it.status === 'uploaded' || it.status === 'answered'
+                  return (
+                    <div
+                      key={it.item_id}
+                      className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
+                        done
+                          ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900'
+                          : 'border-slate-200 bg-white text-slate-700'
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        {done ? (
+                          <CheckCircle2 size={14} className="shrink-0 text-emerald-600" />
+                        ) : it.kind === 'photo' ? (
+                          <Camera size={13} className="shrink-0 text-amber-600" />
+                        ) : (
+                          <MessageSquareText size={13} className="shrink-0 text-[#1E4FD8]" />
+                        )}
+                        <span className="truncate font-semibold">{it.label}</span>
+                      </div>
+                      <span className={`shrink-0 text-[11px] font-semibold ${done ? 'text-emerald-700' : 'text-slate-400'}`}>
+                        {done
+                          ? it.photo_id
+                            ? `Received (${it.photo_id})`
+                            : `Answered`
+                          : 'Waiting…'}
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs whitespace-pre-wrap text-slate-800">
                 {request.message}
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 pt-2">
+            <div className="flex flex-wrap items-center gap-2 pt-1">
               <Button primary onClick={copyMessage}>
                 {copied ? <><Check size={15} />Copied message</> : <><Copy size={15} />Copy WhatsApp / SMS</>}
               </Button>
@@ -94,7 +407,7 @@ export function RequestPhotoModal({
                 rel="noreferrer"
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
               >
-                <ExternalLink size={14} />Open mobile uploader
+                <ExternalLink size={14} />Open mobile form
               </a>
               <span className="ml-auto font-mono text-[11px] text-slate-400">{request.lan_url}</span>
             </div>

@@ -45,6 +45,11 @@ mark { @apply rounded-sm bg-amber-200/90 px-0.5 text-inherit; }
   to { opacity: 1; transform: translateX(0); }
 }
 
+@keyframes drawerIn {
+  from { opacity: 0; transform: translateX(18px) scale(0.99); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
 @keyframes focusPulse {
   0% { box-shadow: 0 0 0 0 rgba(30, 79, 216, 0.35); }
   70% { box-shadow: 0 0 0 8px rgba(30, 79, 216, 0); }
@@ -57,6 +62,10 @@ mark { @apply rounded-sm bg-amber-200/90 px-0.5 text-inherit; }
 
 .animate-panel-in {
   animation: panelIn 0.16s ease-out both;
+}
+
+.animate-drawer-in {
+  animation: drawerIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-focus-pulse {

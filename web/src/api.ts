@@ -39,6 +39,12 @@ export interface PhotoReading {
   findings: { code: string; confidence: number; detail: string; box_2d?: number[] | null }[]
   error: string | null
 }
+export interface TranscriptStatement {
+  item_id: string
+  values: string[]
+  confidence: number
+  evidence: Evidence
+}
 export interface Step { name: string; ms: number; detail: string }
 export interface Result {
   visit_id: string
@@ -47,7 +53,7 @@ export interface Result {
   items: Record<string, ItemAnswer>
   flags: Flag[]
   photos: PhotoReading[]
-  transcript: { statements: unknown[]; error: string | null }
+  transcript: { statements: TranscriptStatement[]; findings?: { code: string; detail?: string; evidence?: Evidence | null }[]; error: string | null }
   trace: Step[]
 }
 export interface Photo { id: string; url: string; added_later: boolean }
@@ -89,8 +95,29 @@ export interface Checklist {
   }[]
 }
 export interface ChecklistMeta { name: string; id: string; title: string; items: number; photo_slots: number; custom: boolean }
+export interface RequestSlotInput {
+  item_id: string
+  label: string
+  kind: 'photo' | 'info'
+  item_type?: string
+  options?: string[]
+  zone_label?: string
+}
+export interface RequestItemState {
+  item_id: string
+  label: string
+  kind: 'photo' | 'info'
+  item_type: string
+  options: string[]
+  zone_label?: string | null
+  status: 'pending' | 'uploaded' | 'answered'
+  photo_id?: string | null
+  answer?: string | string[] | null
+}
 export interface PhotoRequest {
   token: string; visit_id: string; visit_title: string; item_id: string; slot_label: string
+  items?: RequestItemState[]
+  custom_note?: string | null
   status: 'pending' | 'uploaded'; photo_id: string | null; url: string; lan_url: string; message: string
 }
 export interface AppStatus { default_provider: string; gemini: boolean; gradium: boolean; clickhouse: boolean; vonage: boolean }
@@ -182,6 +209,8 @@ export const api = {
   },
   requestPhoto: (visitId: string, item_id: string, slot_label: string) =>
     call<PhotoRequest>(`/api/visits/${visitId}/request-photo`, json('POST', { item_id, slot_label })),
+  requestItems: (visitId: string, items: RequestSlotInput[], custom_note?: string) =>
+    call<PhotoRequest>(`/api/visits/${visitId}/request-photo`, json('POST', { items, custom_note })),
   pollPhotoRequest: (token: string) => call<PhotoRequest>(`/api/request/${token}`),
   transcribe: (audio: Blob, name = 'note.webm') => {
     const fd = new FormData()

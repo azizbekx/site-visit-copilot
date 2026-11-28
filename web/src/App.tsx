@@ -2,6 +2,7 @@ import {
   Activity,
   ArrowLeft,
   ArrowRight,
+  Camera,
   Check,
   CheckCircle2,
   ClipboardList,
@@ -14,9 +15,11 @@ import {
   ImagePlus,
   Info,
   Loader2,
+  MessageCircle,
   Mic,
   MoreHorizontal,
   Play,
+  QrCode,
   RotateCcw,
   Sparkles,
   Square,
@@ -40,15 +43,14 @@ import {
   type Item,
   type Payload,
   type PhotoReading,
-  type PhotoRequest,
   type StreamEvent,
   type VisitSummary,
   type ZoneId,
 } from './api'
-import { RequestPhotoModal } from './RequestPhotoModal'
+import { type MissingCandidate, RequestPhotoModal } from './RequestPhotoModal'
 import Scoreboard from './Scoreboard'
 import { Button, Modal, ReonicMark } from './ui'
-import { type InspectorTab, VisitInspector } from './VisitInspector'
+import { type GlobalDrawerMode, VisitInspector } from './VisitInspector'
 
 type Focus = { photo?: string; segment?: number; quote?: string | null; box?: number[] | null }
 type WorkspaceMode = 'overview' | 'checklist'
@@ -112,11 +114,11 @@ export default function App() {
   const [live, setLive] = useState<LiveProgress | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [focus, setFocus] = useState<Focus>({})
-  const [tab, setTab] = useState<InspectorTab>('inspect')
+  const [globalDrawer, setGlobalDrawer] = useState<GlobalDrawerMode | null>(null)
   const [lightbox, setLightbox] = useState<{ photoId: string; box?: number[] | null } | null>(null)
   const [creating, setCreating] = useState(false)
   const [noting, setNoting] = useState(false)
-  const [photoReq, setPhotoReq] = useState<PhotoRequest | null>(null)
+  const [askModal, setAskModal] = useState<{ focusItemId?: string | null } | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const linked = useRef(new URLSearchParams(window.location.hash.slice(1)).get('visit'))
@@ -152,13 +154,26 @@ export default function App() {
     setFocus({})
     setActiveItemId(null)
     setWorkspaceMode('overview')
-    setTab('inspect')
+    setGlobalDrawer(null)
     setMenuOpen(false)
     setShowTrace(false)
     setZone(linkedZone.current)
     linkedZone.current = null
     api.visit(selected).then(setPayload).catch((e) => setError(e.message))
   }, [selected])
+
+  // Press Escape to close the floating inspector back to the full immersive house
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      if (lightbox || creating || noting || askModal) return
+      setZone(null)
+      setActiveItemId(null)
+      setGlobalDrawer(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [lightbox, creating, noting, askModal])
 
   useEffect(() => {
     if (linked.current) return
@@ -338,12 +353,39 @@ export default function App() {
     return copy?.visit.id ?? null
   }
 
+  const missingCandidates = useMemo<MissingCandidate[]>(() => {
+    if (!result || !payload) return []
+    const zoneLabelById = Object.fromEntries(payload.overview.zones.map((z) => [z.id, z.label]))
+    const list: MissingCandidate[] = []
+    for (const a of Object.values(result.items)) {
+      const item = itemMap[a.item_id]
+      if (!item || a.status !== 'missing' || !item.required || item.type === 'Signature') continue
+      list.push({
+        item_id: item.id,
+        label: item.label,
+        kind: item.type === 'Image' ? 'photo' : 'info',
+        item_type: item.type,
+        options: item.options,
+        zone_label: zoneLabelById[payload.item_zones[item.id]],
+        required: item.required,
+      })
+    }
+    // Missing photos first, then missing questions
+    return list.sort((a, b) => Number(b.kind === 'photo') - Number(a.kind === 'photo'))
+  }, [result, payload, itemMap])
+
+  const closeDrawer = useCallback(() => {
+    setZone(null)
+    setActiveItemId(null)
+    setGlobalDrawer(null)
+  }, [])
+
   const openEvidence = (ev: Evidence) => {
     if (ev.photo_id) {
       setFocus({ photo: ev.photo_id, box: ev.box_2d })
       setLightbox({ photoId: ev.photo_id, box: ev.box_2d })
     } else if (ev.segment != null) {
-      setTab('transcript')
+      setGlobalDrawer('transcript')
       setFocus({ segment: ev.segment, quote: ev.quote })
     }
   }
@@ -352,13 +394,13 @@ export default function App() {
     const z = payload?.item_zones[itemId]
     if (z) setZone(z)
     setActiveItemId(itemId)
-    setTab('inspect')
+    setGlobalDrawer(null)
   }
 
   const jumpToChecklistItem = (itemId: string) => {
     setWorkspaceMode('checklist')
     setClFilter('all')
-    setZone(null)
+    closeDrawer()
     setHideOptional(false)
     setHighlightedItem(itemId)
     setTimeout(() => {
@@ -367,23 +409,11 @@ export default function App() {
     setTimeout(() => setHighlightedItem((cur) => (cur === itemId ? null : cur)), 2400)
   }
 
-  const handleRequestPhoto = async (itemId: string, slotLabel: string) => {
-    if (!visit) return
-    setBusy('Creating homeowner upload link')
-    setError(null)
-    try {
-      const req = await api.requestPhoto(visit.id, itemId, slotLabel)
-      if (req.visit_id !== visit.id) {
-        setSelected(req.visit_id)
-        await refresh()
-      }
-      setPhotoReq(req)
-    } catch (e) {
-      setError((e as Error).message)
-    } finally {
-      setBusy(null)
-    }
+  const openAskHomeowner = (focusItemId?: string | null) => {
+    setAskModal({ focusItemId: focusItemId ?? null })
   }
+
+  const drawerOpen = !!zone || !!activeItemId || !!globalDrawer
 
   const handleMarkDone = async () => {
     if (!visit) return
@@ -794,13 +824,24 @@ export default function App() {
             </div>
           ) : (
             result && (
-              /* Full-Height Split Workspace: Zero double sidebars, zero weird jumping */
-              <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_440px] xl:grid-cols-[minmax(0,1fr)_480px]">
+              /* Immersive Full-Viewport Workspace: nothing crowds the house until you click a part, issue, or global tab */
+              <div className="relative flex min-h-0 flex-1 overflow-hidden">
                 {workspaceMode === 'overview' ? (
-                  /* LEFT: Immersive Spatial 3D House Canvas */
-                  <section className="drafting-surface relative flex min-h-0 flex-col justify-between overflow-hidden">
-                    {/* Floating Compact Readiness Strip */}
-                    <div className="z-10 flex shrink-0 flex-wrap items-center justify-between gap-3 px-5 pt-4">
+                  /* Full-bleed Spatial 3D House Canvas (smoothly makes room when the floating drawer opens) */
+                  <section
+                    onClick={(e) => {
+                      if (!drawerOpen) return
+                      const target = e.target as HTMLElement
+                      if (!target.closest('button, a, .house-zone, aside')) {
+                        closeDrawer()
+                      }
+                    }}
+                    className={`drafting-surface relative flex min-h-0 flex-1 flex-col justify-between overflow-hidden transition-[padding] duration-200 ease-out ${
+                      drawerOpen ? 'lg:pr-[468px]' : ''
+                    }`}
+                  >
+                    {/* Floating Compact Readiness Strip + Global Media Access */}
+                    <div className="z-10 flex shrink-0 flex-wrap items-start justify-between gap-3 px-5 pt-4">
                       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200/90 bg-white/95 px-3.5 py-2 shadow-xs backdrop-blur">
                         <CompletionRing pct={stats.pct} ready={stats.ready} />
                         <div>
@@ -850,48 +891,115 @@ export default function App() {
                               </button>
                             )}
                             {stats.highHazards.length > 0 && (
-                              <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-medium text-slate-700">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const hz = payload.overview.zones.find((z) => z.hazards.some((h) => h.level === 'high'))
+                                  if (hz) {
+                                    setZone(hz.id)
+                                    setActiveItemId(null)
+                                    setGlobalDrawer(null)
+                                  }
+                                }}
+                                className="rounded-md bg-slate-100 px-1.5 py-0.5 font-medium text-slate-700 transition hover:bg-slate-200"
+                              >
                                 {stats.highHazards.length} high hazard{stats.highHazards.length > 1 ? 's' : ''}
-                              </span>
+                              </button>
                             )}
                           </div>
                         </div>
                       </div>
 
-                      {/* Understated Impact Metadata */}
-                      <div className="hidden items-center gap-3 rounded-xl border border-slate-200/80 bg-white/90 px-3.5 py-2 text-xs text-slate-600 shadow-2xs backdrop-blur xl:flex">
-                        {stats.impact.maxEur > 0 && (
+                      {/* Right Floating Cluster: Impact Metadata + Global Photos / Chat Pills */}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="hidden items-center gap-3 rounded-xl border border-slate-200/80 bg-white/90 px-3 py-2 text-xs text-slate-600 shadow-2xs backdrop-blur xl:flex">
+                          {stats.impact.maxEur > 0 && (
+                            <div>
+                              <span className="text-slate-400">Risks caught </span>
+                              <span className="font-bold text-rose-700 tabular-nums">
+                                {fmtEur(stats.impact.minEur)}–{fmtEur(stats.impact.maxEur)}
+                              </span>
+                            </div>
+                          )}
+                          {stats.impact.maxEur > 0 && <span className="h-3.5 w-px bg-slate-200" />}
                           <div>
-                            <span className="text-slate-400">Risks caught </span>
-                            <span className="font-bold text-rose-700 tabular-nums">
-                              {fmtEur(stats.impact.minEur)}–{fmtEur(stats.impact.maxEur)}
-                            </span>
+                            <span className="text-slate-400">Saved </span>
+                            <span className="font-bold text-[#0B1A3C] tabular-nums">~{stats.impact.minutesSaved} min</span>
                           </div>
-                        )}
-                        {stats.impact.maxEur > 0 && <span className="h-3.5 w-px bg-slate-200" />}
-                        <div>
-                          <span className="text-slate-400">Saved </span>
-                          <span className="font-bold text-[#0B1A3C] tabular-nums">~{stats.impact.minutesSaved} min</span>
+                        </div>
+
+                        <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white/95 p-1 text-xs font-semibold shadow-2xs backdrop-blur">
+                          <button
+                            type="button"
+                            onClick={() => setGlobalDrawer(globalDrawer === 'photos' ? null : 'photos')}
+                            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 transition ${
+                              globalDrawer === 'photos'
+                                ? 'bg-[#0B1A3C] text-white'
+                                : 'text-slate-600 hover:bg-slate-100 hover:text-[#0B1A3C]'
+                            }`}
+                          >
+                            <Camera size={13} />
+                            Photos
+                            <span className={`text-[10px] tabular-nums ${globalDrawer === 'photos' ? 'text-blue-200' : 'text-slate-400'}`}>
+                              {visit.photos.length}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setGlobalDrawer(globalDrawer === 'transcript' ? null : 'transcript')}
+                            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 transition ${
+                              globalDrawer === 'transcript'
+                                ? 'bg-[#0B1A3C] text-white'
+                                : 'text-slate-600 hover:bg-slate-100 hover:text-[#0B1A3C]'
+                            }`}
+                          >
+                            <MessageCircle size={13} />
+                            Chat
+                            <span className={`text-[10px] tabular-nums ${globalDrawer === 'transcript' ? 'text-blue-200' : 'text-slate-400'}`}>
+                              {visit.transcript.length}
+                            </span>
+                          </button>
+                          {payload.score && (
+                            <button
+                              type="button"
+                              onClick={() => setGlobalDrawer(globalDrawer === 'checks' ? null : 'checks')}
+                              className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 transition ${
+                                globalDrawer === 'checks'
+                                  ? 'bg-[#0B1A3C] text-white'
+                                  : 'text-slate-600 hover:bg-slate-100 hover:text-[#0B1A3C]'
+                              }`}
+                            >
+                              Checks
+                              <span className={`text-[10px] tabular-nums ${globalDrawer === 'checks' ? 'text-emerald-300' : 'text-emerald-700'}`}>
+                                {payload.score.passed}/{payload.score.total}
+                              </span>
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>
 
                     {/* Centered 3D Isometric House */}
-                    <div className="flex min-h-0 flex-1 items-center justify-center px-6 py-2">
-                      <div className="w-full max-w-[820px]">
+                    <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-2">
+                      <div className={`w-full transition-all duration-200 ${drawerOpen ? 'max-w-[760px]' : 'max-w-[880px]'}`}>
                         <House
                           zones={payload.overview.zones}
                           selected={zone}
                           onSelect={(z) => {
                             setZone(z)
                             setActiveItemId(null)
-                            setTab('inspect')
+                            setGlobalDrawer(null)
                           }}
                         />
                       </div>
+                      {!drawerOpen && (
+                        <p className="mt-2 rounded-full border border-slate-200/80 bg-white/80 px-3.5 py-1 text-[11px] font-medium text-slate-500 shadow-2xs backdrop-blur">
+                          Click any area on the house to inspect its photos &amp; messages
+                        </p>
+                      )}
                     </div>
 
-                    {/* Floating Bottom Legend + Step-Through CTA */}
+                    {/* Floating Bottom Legend + Unified Ask Homeowner + Step-Through CTA */}
                     <div className="z-10 flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 bg-white/85 px-5 py-2.5 backdrop-blur">
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                         <HouseLegend />
@@ -903,30 +1011,47 @@ export default function App() {
                         </span>
                       </div>
 
-                      {openIssueIds.length > 0 ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const next = activeItemId
-                              ? openIssueIds[(openIssueIds.indexOf(activeItemId) + 1) % openIssueIds.length]
-                              : openIssueIds[0]
-                            inspectItemInPlace(next)
-                          }}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B1A3C] px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#1E4FD8]"
-                        >
-                          {activeItemId ? 'Next open issue' : `Review ${openIssueIds.length} open issue${openIssueIds.length > 1 ? 's' : ''}`}
-                          <ArrowRight size={13} />
-                        </button>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
-                          <Check size={14} strokeWidth={2.5} />All required items verified
-                        </span>
-                      )}
+                      <div className="flex flex-wrap items-center gap-2">
+                        {missingCandidates.length > 0 && (
+                          <button
+                            type="button"
+                            disabled={!!busy}
+                            onClick={() => openAskHomeowner(null)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-[#EFF4FF] px-3 py-1.5 text-xs font-semibold text-[#1E4FD8] transition hover:bg-blue-100 disabled:opacity-50"
+                          >
+                            <QrCode size={13} />
+                            Ask homeowner ({missingCandidates.length} missing)
+                          </button>
+                        )}
+                        {openIssueIds.length > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = activeItemId
+                                ? openIssueIds[(openIssueIds.indexOf(activeItemId) + 1) % openIssueIds.length]
+                                : openIssueIds[0]
+                              inspectItemInPlace(next)
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B1A3C] px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#1E4FD8]"
+                          >
+                            {activeItemId ? 'Next open issue' : `Review ${openIssueIds.length} open issue${openIssueIds.length > 1 ? 's' : ''}`}
+                            <ArrowRight size={13} />
+                          </button>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+                            <Check size={14} strokeWidth={2.5} />All required items verified
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </section>
                 ) : (
-                  /* LEFT: Clean Full Checklist Form with Real Ticks */
-                  <section className="flex min-h-0 flex-col bg-[#F5F7FA]">
+                  /* Full Checklist Form (smoothly makes room if floating evidence drawer opens) */
+                  <section
+                    className={`flex min-h-0 flex-1 flex-col bg-[#F5F7FA] transition-[padding] duration-200 ease-out ${
+                      drawerOpen ? 'lg:pr-[468px]' : ''
+                    }`}
+                  >
                     <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 bg-white px-5 py-2.5 text-xs">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Filter size={13} className="text-slate-400" />
@@ -960,18 +1085,50 @@ export default function App() {
                           </button>
                         )}
                       </div>
-                      <label className="inline-flex cursor-pointer items-center gap-1.5 text-slate-600">
-                        <input
-                          type="checkbox"
-                          checked={hideOptional}
-                          onChange={(e) => setHideOptional(e.target.checked)}
-                          className="rounded border-slate-300 accent-[#1E4FD8]"
-                        />
-                        Hide empty optional
-                        {stats.hiddenOptional > 0 && (
-                          <span className="text-slate-400 tabular-nums">({stats.hiddenOptional})</span>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 text-slate-600">
+                          <input
+                            type="checkbox"
+                            checked={hideOptional}
+                            onChange={(e) => setHideOptional(e.target.checked)}
+                            className="rounded border-slate-300 accent-[#1E4FD8]"
+                          />
+                          Hide empty optional
+                          {stats.hiddenOptional > 0 && (
+                            <span className="text-slate-400 tabular-nums">({stats.hiddenOptional})</span>
+                          )}
+                        </label>
+                        {missingCandidates.length > 0 && (
+                          <button
+                            type="button"
+                            disabled={!!busy}
+                            onClick={() => openAskHomeowner(null)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-[#EFF4FF] px-2.5 py-1 text-xs font-semibold text-[#1E4FD8] hover:bg-blue-100 disabled:opacity-50"
+                          >
+                            <QrCode size={12} />Ask homeowner ({missingCandidates.length})
+                          </button>
                         )}
-                      </label>
+                        <div className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-0.5 font-semibold">
+                          <button
+                            type="button"
+                            onClick={() => setGlobalDrawer(globalDrawer === 'photos' ? null : 'photos')}
+                            className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 transition ${
+                              globalDrawer === 'photos' ? 'bg-[#0B1A3C] text-white' : 'text-slate-600 hover:text-[#0B1A3C]'
+                            }`}
+                          >
+                            <Camera size={12} />{visit.photos.length}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setGlobalDrawer(globalDrawer === 'transcript' ? null : 'transcript')}
+                            className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 transition ${
+                              globalDrawer === 'transcript' ? 'bg-[#0B1A3C] text-white' : 'text-slate-600 hover:text-[#0B1A3C]'
+                            }`}
+                          >
+                            <MessageCircle size={12} />{visit.transcript.length}
+                          </button>
+                        </div>
+                      </div>
                     </div>
 
                     <div className="min-h-0 flex-1 overflow-y-auto p-5">
@@ -1053,7 +1210,7 @@ export default function App() {
                                               if (id) fileInput.current?.click()
                                             }}
                                             onRequestPhoto={
-                                              item.type === 'Image' ? () => handleRequestPhoto(item.id, item.label) : undefined
+                                              item.type === 'Image' ? () => openAskHomeowner(item.id) : undefined
                                             }
                                           />
                                         )
@@ -1070,38 +1227,46 @@ export default function App() {
                   </section>
                 )}
 
-                {/* RIGHT: Persistent Contextual Inspector (Inspect / Photos by slot / Transcript / Checks) */}
-                <VisitInspector
-                  payload={payload}
-                  zone={zone}
-                  activeItemId={activeItemId}
-                  tab={tab}
-                  focus={focus}
-                  thumbs={thumbs}
-                  labels={labels}
-                  itemMap={itemMap}
-                  issueIds={openIssueIds}
-                  busy={!!busy}
-                  onSelectZone={(z) => {
-                    setZone(z)
-                    setActiveItemId(null)
-                  }}
-                  onSelectItem={(id) => {
-                    setActiveItemId(id)
-                    if (id) setTab('inspect')
-                  }}
-                  onTabChange={setTab}
-                  onOpenEvidence={openEvidence}
-                  onOpenPhoto={(photoId, box) => setLightbox({ photoId, box })}
-                  onJumpToChecklist={jumpToChecklistItem}
-                  onCorrect={(id, v) => act('Updating checklist', () => api.correct(visit.id, id, v))}
-                  onUnlock={(id) => act('Reopening item', () => api.unlock(visit.id, id))}
-                  onAddPhoto={async () => {
-                    const id = await editableId()
-                    if (id) fileInput.current?.click()
-                  }}
-                  onRequestPhoto={handleRequestPhoto}
-                />
+                {/* FLOATING CONTEXTUAL INSPECTOR: only appears when a house part, issue, or global media view is clicked */}
+                {drawerOpen && (
+                  <div className="absolute top-3 right-3 bottom-3 z-20 w-[448px] max-w-[calc(100vw-24px)]">
+                    <VisitInspector
+                      payload={payload}
+                      zone={zone}
+                      activeItemId={activeItemId}
+                      globalMode={globalDrawer}
+                      focus={focus}
+                      thumbs={thumbs}
+                      labels={labels}
+                      itemMap={itemMap}
+                      issueIds={openIssueIds}
+                      missingCount={missingCandidates.length}
+                      busy={!!busy}
+                      onClose={closeDrawer}
+                      onSelectZone={(z) => {
+                        setZone(z)
+                        setActiveItemId(null)
+                        setGlobalDrawer(null)
+                      }}
+                      onSelectItem={(id) => {
+                        setActiveItemId(id)
+                        if (id) setGlobalDrawer(null)
+                      }}
+                      onOpenGlobal={(mode) => setGlobalDrawer(mode)}
+                      onOpenEvidence={openEvidence}
+                      onOpenPhoto={(photoId, box) => setLightbox({ photoId, box })}
+                      onJumpToChecklist={jumpToChecklistItem}
+                      onCorrect={(id, v) => act('Updating checklist', () => api.correct(visit.id, id, v))}
+                      onUnlock={(id) => act('Reopening item', () => api.unlock(visit.id, id))}
+                      onAddPhoto={async () => {
+                        const id = await editableId()
+                        if (id) fileInput.current?.click()
+                      }}
+                      onAddVoiceNote={() => setNoting(true)}
+                      onAskHomeowner={openAskHomeowner}
+                    />
+                  </div>
+                )}
               </div>
             )
           )}
@@ -1146,20 +1311,48 @@ export default function App() {
         )
       })()}
 
-      {/* Live Homeowner Photo Request Modal */}
-      {photoReq && (
-        <RequestPhotoModal
-          request={photoReq}
-          onClose={() => setPhotoReq(null)}
-          onFulfilled={async (vid) => {
-            setPhotoReq(null)
-            const freshPayload = await api.visit(vid)
-            setSelected(vid)
-            setPayload(freshPayload)
-            await refresh()
-          }}
-        />
-      )}
+      {/* Unified Homeowner Follow-Up Modal (all missing photos & questions in 1 form) */}
+      {askModal && visit && payload && (() => {
+        const fallbackItem = askModal.focusItemId ? itemMap[askModal.focusItemId] : null
+        const itemsForModal: MissingCandidate[] =
+          missingCandidates.length > 0
+            ? missingCandidates
+            : fallbackItem
+            ? [
+                {
+                  item_id: fallbackItem.id,
+                  label: fallbackItem.label,
+                  kind: fallbackItem.type === 'Image' ? 'photo' : 'info',
+                  item_type: fallbackItem.type,
+                  options: fallbackItem.options,
+                  zone_label: payload.overview.zones.find((z) => z.id === payload.item_zones[fallbackItem.id])?.label,
+                  required: fallbackItem.required,
+                },
+              ]
+            : []
+        return (
+          <RequestPhotoModal
+            visitId={visit.id}
+            customerName={payload.overview.customer}
+            missingItems={itemsForModal}
+            initialFocusItemId={askModal.focusItemId}
+            onClose={() => setAskModal(null)}
+            onProgress={async (vid) => {
+              const freshPayload = await api.visit(vid)
+              if (vid !== selected) setSelected(vid)
+              setPayload(freshPayload)
+              await refresh()
+            }}
+            onFulfilled={async (vid) => {
+              setAskModal(null)
+              const freshPayload = await api.visit(vid)
+              setSelected(vid)
+              setPayload(freshPayload)
+              await refresh()
+            }}
+          />
+        )
+      })()}
 
       {creating && (
         <NewVisit

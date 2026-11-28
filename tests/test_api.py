@@ -221,3 +221,54 @@ def test_homeowner_photo_the_model_does_not_recognise_waits_for_one_click(client
     accepted = client.patch(f"/api/visits/{vid}/items/photo_house_connection_box", json={"value": [sent]}).json()
     assert accepted["result"]["items"]["photo_house_connection_box"]["status"] == "corrected"
     assert accepted["overview"]["stage"] == "ready"
+
+
+def test_unified_multi_item_homeowner_form(client):
+    """One homeowner link collects both a missing photo and a missing question in a single mobile form."""
+    clean = client.post("/api/visits/v03_clean_visit/run").json()
+    box = next(i for i, p in enumerate(clean["result"]["photos"]) if "photo_house_connection_box" in p["slots"])
+    original = Path(store.get_visit("v03_clean_visit").photos[box].path)
+    copy = client.post("/api/visits/v03_clean_visit/copy", json={"without_photos": [clean["result"]["photos"][box]["photo_id"]]}).json()
+    vid = copy["visit"]["id"]
+
+    req = client.post(
+        f"/api/visits/{vid}/request-photo",
+        json={
+            "items": [
+                {"item_id": "photo_house_connection_box", "label": "House connection box", "kind": "photo", "zone_label": "Meter cabinet"},
+                {"item_id": "project_timeline", "label": "Desired start", "kind": "info", "item_type": "Radio", "options": ["ASAP", "3-6 months"], "zone_label": "Customer & paperwork"},
+            ],
+            "custom_note": "Please take the photo straight-on.",
+        },
+    ).json()
+    tok = req["token"]
+    assert req["status"] == "pending" and len(req["items"]) == 2
+    assert "House connection box" in req["message"] and "Desired start" in req["message"]
+
+    page = client.get(f"/request/{tok}")
+    assert page.status_code == 200 and "House connection box" in page.text and "Desired start" in page.text
+
+    # 1. Homeowner answers the missing question first -> still pending overall until photo arrives
+    ans = client.post(f"/api/request/{tok}/answer", json={"item_id": "project_timeline", "value": "ASAP"})
+    assert ans.status_code == 200
+    mid = client.get(f"/api/request/{tok}").json()
+    assert mid["status"] == "pending"
+    assert mid["items"][1]["status"] == "answered"
+
+    # 2. Homeowner uploads the missing photo in the same form -> entire request completes
+    with original.open("rb") as fh:
+        up = client.post(
+            f"/api/request/{tok}/upload",
+            data={"item_id": "photo_house_connection_box"},
+            files={"file": (original.name, fh, "image/jpeg")},
+        )
+    assert up.status_code == 200
+    done = client.get(f"/api/request/{tok}").json()
+    assert done["status"] == "uploaded"
+    assert all(it["status"] in ("uploaded", "answered") for it in done["items"])
+
+    # Visit now has the homeowner's follow-up reply in the transcript AND both fields resolved
+    after = client.get(f"/api/visits/{vid}").json()
+    assert any("follow-up form" in s["speaker"].lower() for s in after["visit"]["transcript"])
+    assert after["result"]["items"]["project_timeline"]["value"] == "ASAP"
+    assert after["result"]["items"]["photo_house_connection_box"]["status"] == "filled"
