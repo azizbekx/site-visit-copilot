@@ -1,0 +1,90 @@
+"""The demo flow through the HTTP API, with the offline stand-in."""
+import shutil
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+import api
+from copilot import visits as store
+
+pytestmark = pytest.mark.skipif(not store.PROVIDED_IMAGES.exists(), reason="Reonic's photos are not in the repo")
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setattr(store, "UPLOAD_DIR", tmp_path / "uploads")
+    monkeypatch.setattr(store, "RUNS_DIR", tmp_path / "runs")
+    monkeypatch.setenv("COPILOT_PROVIDER", "fake")
+    return TestClient(api.app)
+
+
+def codes(payload):
+    return {f["code"] for f in payload["result"]["flags"]}
+
+
+def test_missing_photo_is_flagged_then_fixed_by_adding_it(client):
+    src = client.post("/api/visits/v03_clean_visit/run").json()
+    box = next(i for i, p in enumerate(src["result"]["photos"]) if "photo_house_connection_box" in p["slots"])
+    box_id = src["result"]["photos"][box]["photo_id"]
+    original = Path(store.get_visit("v03_clean_visit").photos[box].path)
+
+    copy = client.post("/api/visits/v03_clean_visit/copy", json={"without_photos": [box_id]}).json()
+    vid = copy["visit"]["id"]
+    assert copy["result"]["items"]["photo_house_connection_box"]["status"] == "missing"
+    assert "missing_photo:photo_house_connection_box" in codes(copy)
+
+    with original.open("rb") as fh:
+        after = client.post(f"/api/visits/{vid}/photos", files={"files": (original.name, fh, "image/jpeg")}).json()
+    assert after["result"]["items"]["photo_house_connection_box"]["status"] == "filled"
+    assert "missing_photo:photo_house_connection_box" not in codes(after)
+    assert after["visit"]["photos"][-1]["added_later"] is True
+    assert "1 read, 8 reused" in after["result"]["trace"][0]["detail"]
+
+
+def test_correcting_a_conflict_clears_its_flag(client):
+    first = client.post("/api/visits/v02_hot_water_conflict/run").json()
+    assert first["result"]["items"]["hot_water_supply"]["status"] == "conflict"
+    fixed = client.patch("/api/visits/v02_hot_water_conflict/items/hot_water_supply", json={"value": ["Instantaneous water heater"]}).json()
+    item = fixed["result"]["items"]["hot_water_supply"]
+    assert item["status"] == "corrected" and item["locked"] and item["evidence"][0]["type"] == "human"
+    assert "conflict:hot_water_supply" not in codes(fixed)
+    bad = client.patch("/api/visits/v02_hot_water_conflict/items/hot_water_supply", json={"value": ["Solar"]})
+    assert bad.status_code == 400
+
+
+def test_new_visit_from_upload_and_note(client):
+    photo = next(store.PROVIDED_IMAGES.glob("*_j2ds*"))
+    with photo.open("rb") as fh:
+        made = client.post("/api/visits", data={"title": "Walk-in", "transcript": "Homeowner: We own the house."},
+                           files={"files": (photo.name, fh, "image/jpeg")}).json()
+    vid = made["visit"]["id"]
+    assert made["visit"]["photos"][0]["id"] == "P01" and "asbestos_suspect" in codes(made)
+    assert client.get(f"/api/visits/{vid}/photos/P01?w=200").headers["content-type"] == "image/jpeg"
+    noted = client.post(f"/api/visits/{vid}/notes", json={"text": "Customer wants it done as soon as possible."}).json()
+    assert len(noted["visit"]["transcript"]) == 2
+    assert client.delete(f"/api/visits/{vid}").json() == {"deleted": vid}
+
+
+def test_rejects_non_images_and_unknown_visits(client):
+    r = client.post("/api/visits", data={"title": "x"}, files={"files": ("notes.jpg", b"not an image", "image/jpeg")})
+    assert r.status_code == 400
+    assert client.get("/api/visits/..%2F..%2Fetc").status_code == 404
+    assert client.post("/api/visits/v01_asbestos_old_cabinet/photos", files={"files": ("a.jpg", b"x", "image/jpeg")}).status_code == 400
+
+
+def test_run_again_rereads_sources_but_keeps_human_corrections(client):
+    client.post("/api/visits/v01_asbestos_old_cabinet/run")
+    client.patch("/api/visits/v01_asbestos_old_cabinet/items/meter_cabinet_replacement", json={"value": "Yes"})
+    again = client.post("/api/visits/v01_asbestos_old_cabinet/run?fresh=true").json()
+    item = again["result"]["items"]["meter_cabinet_replacement"]
+    assert item["locked"] and item["value"] == "Yes" and item["machine_status"] == "conflict"
+    assert "6 read, 0 reused" in again["result"]["trace"][0]["detail"]
+
+
+def test_checks_stay_green_after_a_person_resolves_a_planted_conflict(client):
+    first = client.post("/api/visits/v02_hot_water_conflict/run").json()
+    assert first["score"]["passed"] == first["score"]["total"]
+    fixed = client.patch("/api/visits/v02_hot_water_conflict/items/hot_water_supply", json={"value": ["Instantaneous water heater"]}).json()
+    misses = [r for r in fixed["score"]["rows"] if not r["ok"]]
+    assert not misses, misses

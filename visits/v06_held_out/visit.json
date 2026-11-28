@@ -1,0 +1,65 @@
+{
+  "id": "v06_held_out",
+  "title": "Held-out: Novak, existing PV and a tree over the roof",
+  "description": "Held-out check. Built from photos used in no other visit, with expected answers written before the model saw it. No prompt or rule was tuned on this visit.",
+  "photos": ["b30e", "2ev9", "1l7i", "n3dy", "ts3b", "1q04"],
+  "transcript": [
+    {"speaker": "Consultant", "start": "00:00:03", "text": "Hello Mr Novak. You wrote that you want to extend your solar and look at a heat pump?"},
+    {"speaker": "Homeowner", "start": "00:00:09", "text": "Yes. We already have a PV system from 2012, about five kilowatts. I'd like more panels and a battery, and to know if a heat pump makes sense."},
+    {"speaker": "Consultant", "start": "00:00:22", "text": "Are you the owner of the house?"},
+    {"speaker": "Homeowner", "start": "00:00:25", "text": "No, I rent it. The owner is my aunt, she has agreed to all of this."},
+    {"speaker": "Consultant", "start": "00:00:33", "text": "When would you want to start?"},
+    {"speaker": "Homeowner", "start": "00:00:36", "text": "I haven't decided. Maybe next year, it depends on the offer."},
+    {"speaker": "Consultant", "start": "00:00:43", "text": "What heating do you have now?"},
+    {"speaker": "Homeowner", "start": "00:00:46", "text": "An old gas boiler from the eighties. It has a hot water tank built into the lower part."},
+    {"speaker": "Consultant", "start": "00:00:55", "text": "Do you have a wallbox for a car?"},
+    {"speaker": "Homeowner", "start": "00:00:58", "text": "No wallbox yet, but we want one with the new system."},
+    {"speaker": "Consultant", "start": "00:01:05", "text": "The outdoor unit could go at the back corner where I marked the wall."},
+    {"speaker": "Homeowner", "start": "00:01:10", "text": "Fine, but the neighbour's garage is about four metres from that corner."}
+  ],
+  "transcript_truth": {
+    "statements": [
+      {"item_id": "customer_wishes", "values": ["Extend the existing PV with more panels and a battery; find out whether a heat pump makes sense; wants a wallbox."], "segment": 2, "quote": "I'd like more panels and a battery, and to know if a heat pump makes sense"},
+      {"item_id": "solar_on_roof", "values": ["PV system"], "segment": 2, "quote": "We already have a PV system from 2012"},
+      {"item_id": "is_owner", "values": ["No"], "segment": 4, "quote": "No, I rent it"},
+      {"item_id": "project_timeline", "values": ["Later / undecided"], "segment": 6, "quote": "I haven't decided. Maybe next year"},
+      {"item_id": "current_heating", "values": ["Gas"], "segment": 8, "quote": "An old gas boiler from the eighties"},
+      {"item_id": "hot_water_supply", "values": ["Hot water tank"], "segment": 8, "quote": "It has a hot water tank built into the lower part"},
+      {"item_id": "existing_wallbox", "values": ["No"], "segment": 10, "quote": "No wallbox yet"},
+      {"item_id": "hp_distance_neighbours", "values": ["<5 m"], "segment": 12, "quote": "the neighbour's garage is about four metres from that corner"}
+    ],
+    "findings": [
+      {"code": "existing_pv", "segment": 2, "quote": "We already have a PV system from 2012"},
+      {"code": "hp_close_to_neighbours", "segment": 12, "quote": "the neighbour's garage is about four metres from that corner"}
+    ]
+  },
+  "traps": [
+    {"label": "Existing PV system is flagged", "flag": "existing_pv"},
+    {"label": "Tree shading the roof is flagged", "flag": "shading"},
+    {"label": "Old meter board is flagged", "flag": "old_meter_cabinet"},
+    {"label": "House connection box photo was never taken", "item": "photo_house_connection_box", "status": "missing"},
+    {"label": "Outdoor unit would stand under 5 m from the neighbour's garage", "flag": "hp_close_to_neighbours"}
+  ],
+  "expected": {
+    "items": {
+      "project_timeline": {"value": "Later / undecided"},
+      "is_owner": {"value": "No"},
+      "customer_wishes": {"status": "filled"},
+      "roof_tile_type": {"value": "Beaver tail"},
+      "roof_obstacles": {"value": ["Chimney", "Dormer", "Shading by trees"]},
+      "solar_on_roof": {"value": ["PV system"]},
+      "existing_wallbox": {"value": "No"},
+      "meter_cabinet_replacement": {"value": "Yes"},
+      "meter_type": {"value": "Analogue (Ferraris)"},
+      "photo_house_connection_box": {"status": "missing"},
+      "scaffolding_possible": {"status": "missing"},
+      "current_heating": {"value": "Gas"},
+      "hot_water_supply": {"value": ["Hot water tank"]},
+      "hp_distance_neighbours": {"value": "<5 m"},
+      "photos_hp_location": {"status": "missing"},
+      "photo_quality_ok": {"value": "Yes"}
+    },
+    "flags": ["existing_pv", "shading", "old_meter_cabinet", "hp_close_to_neighbours", "missing_photo:photo_house_connection_box", "missing_photo:photos_hp_location"],
+    "no_flags": ["asbestos_suspect", "listed_building", "no_hot_water_tank"]
+  }
+}

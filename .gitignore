@@ -1,0 +1,20 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# Reonic's provided data: for this hackathon only, never publish
+reonic-challenge/
+
+# local state
+runs/
+uploads/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+
+# web
+web/node_modules/
+web/dist/

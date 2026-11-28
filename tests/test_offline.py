@@ -1,0 +1,151 @@
+"""Offline tests: every step after perception, with the stand-in provider. No credits, no network."""
+import pytest
+
+from copilot import checklist as cl
+from copilot.models import Evidence, Observation, PhotoReading, Segment, TranscriptReading
+from copilot.pipeline import correct_item, run_visit, unlock_item
+from copilot.providers.fake import FakeProvider
+from copilot.reconcile import reconcile
+from copilot.validate import clean_photo_reading, clean_transcript_reading
+from copilot.visits import PROVIDED_IMAGES, get_visit, list_visits, parse_transcript
+from evals.score import score_visit
+
+CHECKLIST = cl.load()
+needs_photos = pytest.mark.skipif(not PROVIDED_IMAGES.exists(), reason="Reonic's photos are not in the repo; put them in reonic-challenge/images")
+
+
+def photo(pid, item_id, value, conf=0.9, usable=True):
+    r = PhotoReading(photo_id=pid, observations=[Observation(item_id=item_id, values=[value], confidence=conf,
+                                                             evidence=Evidence(type="photo", photo_id=pid))])
+    r.quality.usable = usable
+    return r
+
+
+def said(item_id, value, conf=0.85, segment=1):
+    return Observation(item_id=item_id, values=[value], confidence=conf,
+                       evidence=Evidence(type="transcript", segment=segment, quote="x"))
+
+
+def test_checklist_loads_with_unique_ids():
+    ids = [i.id for i in CHECKLIST.items()]
+    assert len(ids) == len(set(ids)) and "roof_tile_type" in ids
+
+
+def test_agreeing_sources_fill_and_raise_confidence():
+    out = reconcile(CHECKLIST, [photo("P01", "current_heating", "Gas", 0.8)], TranscriptReading(statements=[said("current_heating", "Gas", 0.8)]))
+    a = out["current_heating"]
+    assert (a.status, a.value) == ("filled", "Gas") and a.confidence > 0.9 and len(a.evidence) == 2
+
+
+def test_photo_vs_conversation_is_a_conflict_not_a_guess():
+    out = reconcile(CHECKLIST, [photo("P01", "meter_cabinet_replacement", "Yes")],
+                    TranscriptReading(statements=[said("meter_cabinet_replacement", "No")]))
+    a = out["meter_cabinet_replacement"]
+    assert a.status == "conflict" and a.value == "Yes" and {c.source for c in a.candidates} == {"photo", "transcript"}
+
+
+def test_nothing_known_is_missing_never_invented():
+    out = reconcile(CHECKLIST, [], TranscriptReading())
+    assert out["roof_tile_type"].status == "missing" and out["roof_tile_type"].value is None
+    assert out["photos_roof_surfaces"].status == "missing"
+    assert out["signature_consultant"].status == "skipped"
+
+
+def test_weak_single_source_goes_to_a_human():
+    out = reconcile(CHECKLIST, [photo("P01", "roof_tile_type", "Flat tile", 0.4)], TranscriptReading())
+    assert out["roof_tile_type"].status == "needs_human"
+
+
+def test_unusable_photo_is_not_evidence():
+    out = reconcile(CHECKLIST, [photo("P01", "meter_type", "Digital", usable=False)], TranscriptReading())
+    assert out["meter_type"].status == "missing" and out["photo_quality_ok"].value == "No"
+
+
+def test_none_option_conflicts_with_a_real_one():
+    out = reconcile(CHECKLIST, [photo("P01", "solar_on_roof", "Solar thermal collectors")], TranscriptReading(statements=[said("solar_on_roof", "None")]))
+    assert out["solar_on_roof"].status == "conflict"
+
+
+def test_validation_drops_unknown_items_and_options():
+    r = PhotoReading(photo_id="P01", slots=["photos_roof_surfaces", "not_a_slot", "roof_tile_type"], observations=[
+        Observation(item_id="roof_tile_type", values=["Slate"], evidence=Evidence(type="photo")),
+        Observation(item_id="made_up", values=["Yes"], evidence=Evidence(type="photo")),
+        Observation(item_id="roof_tile_type", values=["beaver TAIL"], evidence=Evidence(type="photo")),
+        Observation(item_id="photo_quality_ok", values=["Yes"], evidence=Evidence(type="photo")),
+    ])
+    clean = clean_photo_reading(CHECKLIST, r)
+    assert clean.slots == ["photos_roof_surfaces"]
+    assert [(o.item_id, o.values) for o in clean.observations] == [("roof_tile_type", ["Beaver tail"])]
+
+
+def test_quotes_are_checked_against_the_transcript():
+    segs = [Segment(idx=1, speaker="H", text="We own the house."), Segment(idx=2, speaker="H", text="It is heated with gas.")]
+    reading = TranscriptReading(statements=[
+        Observation(item_id="current_heating", values=["Gas"], confidence=0.8, evidence=Evidence(type="transcript", segment=1, quote="heated with gas")),
+        Observation(item_id="is_owner", values=["Yes"], confidence=0.8, evidence=Evidence(type="transcript", segment=1, quote="I am the sole owner")),
+    ])
+    clean = clean_transcript_reading(CHECKLIST, reading, segs)
+    heating, owner = clean.statements
+    assert heating.evidence.verified and heating.evidence.segment == 2  # wrong segment number repaired
+    assert not owner.evidence.verified and owner.confidence == 0.4  # invented quote is penalised
+
+
+def test_plain_text_transcript_is_parsed():
+    segs = parse_transcript("[00:01] Consultant: Do you own the house?\nHomeowner: Yes,\nsince 1994.")
+    assert [(s.idx, s.speaker, s.text) for s in segs] == [(1, "Consultant", "Do you own the house?"), (2, "Homeowner", "Yes, since 1994.")]
+
+
+@needs_photos
+@pytest.mark.parametrize("visit_id", [v.id for v in list_visits() if v.kind == "test"])
+def test_visit_passes_every_check(visit_id):
+    visit = get_visit(visit_id)
+    score = score_visit(visit, run_visit(visit, CHECKLIST, FakeProvider()))
+    misses = [r for r in score["rows"] if not r["ok"]]
+    assert not misses, misses
+
+
+@needs_photos
+def test_model_never_sees_the_file_name():
+    visit = get_visit("v01_asbestos_old_cabinet")
+    assert all(p.id.startswith("P") and p.id not in p.original_name for p in visit.photos)
+
+
+@needs_photos
+def test_correction_is_locked_and_survives_a_rerun():
+    visit = get_visit("v01_asbestos_old_cabinet")
+    first = run_visit(visit, CHECKLIST, FakeProvider())
+    assert first.items["meter_cabinet_replacement"].status == "conflict"
+    fixed = correct_item(first, CHECKLIST, visit, "meter_cabinet_replacement", "Yes")
+    assert fixed.items["meter_cabinet_replacement"].status == "corrected"
+    assert "conflict:meter_cabinet_replacement" not in {f.code for f in fixed.flags}
+    again = run_visit(visit, CHECKLIST, FakeProvider(), previous=fixed)
+    assert again.items["meter_cabinet_replacement"].locked and again.items["meter_cabinet_replacement"].value == "Yes"
+    reopened = unlock_item(again, CHECKLIST, visit, "meter_cabinet_replacement")
+    assert reopened.items["meter_cabinet_replacement"].status == "conflict"
+
+
+@needs_photos
+def test_correction_rejects_values_outside_the_checklist():
+    visit = get_visit("v03_clean_visit")
+    result = run_visit(visit, CHECKLIST, FakeProvider())
+    with pytest.raises(ValueError):
+        correct_item(result, CHECKLIST, visit, "roof_tile_type", "Thatch")
+
+
+def test_a_failed_read_is_flagged_as_failed_not_as_missing_evidence():
+    from copilot.flags import build_flags
+    photos = [PhotoReading(photo_id="P01", error="429 rate limited")]
+    transcript = TranscriptReading(error="timeout")
+    items = reconcile(CHECKLIST, photos, transcript)
+    codes = {f.code for f in build_flags(CHECKLIST, items, photos, transcript)}
+    assert {"read_failed:P01", "read_failed:transcript"} <= codes
+
+
+def test_weak_hint_does_not_contradict_a_clear_answer():
+    out = reconcile(CHECKLIST, [photo("P01", "hp_distance_neighbours", "<5 m", 0.45)],
+                    TranscriptReading(statements=[said("hp_distance_neighbours", "10-20 m", 0.9)]))
+    a = out["hp_distance_neighbours"]
+    assert (a.status, a.value) == ("filled", "10-20 m") and "weakly suggests" in a.note
+    strong = reconcile(CHECKLIST, [photo("P01", "hp_distance_neighbours", "<5 m", 0.9)],
+                       TranscriptReading(statements=[said("hp_distance_neighbours", "10-20 m", 0.9)]))
+    assert strong["hp_distance_neighbours"].status == "conflict"

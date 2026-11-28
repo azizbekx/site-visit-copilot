@@ -1,0 +1,327 @@
+{
+  "id": "pv_heatpump_site_visit",
+  "title": "Site visit: PV + heat pump",
+  "source_note": "Built from the building blocks and example items in Reonic's CONTEXT.md (section 5). Items marked \"from_context\": true are taken from that table; the others are our additions in the same style.",
+  "blocks": [
+    {
+      "id": "pv",
+      "title": "PV",
+      "segments": [
+        {
+          "id": "pv_customer",
+          "title": "PV: Basic customer info",
+          "items": [
+            {
+              "id": "project_timeline",
+              "type": "Radio",
+              "label": "When should the project be implemented?",
+              "options": [
+                "ASAP",
+                "In 2-3 months",
+                "In 4-6 months",
+                "Later / undecided"
+              ],
+              "required": true,
+              "from_context": true
+            },
+            {
+              "id": "is_owner",
+              "type": "Radio",
+              "label": "Is the customer the owner of the building?",
+              "options": [
+                "Yes",
+                "No"
+              ],
+              "required": true
+            },
+            {
+              "id": "listed_building",
+              "type": "Radio",
+              "label": "Is the building listed (heritage protection)?",
+              "options": [
+                "Yes",
+                "No",
+                "Not sure"
+              ],
+              "flags_when": {
+                "Yes": "listed_building"
+              }
+            },
+            {
+              "id": "customer_wishes",
+              "type": "Freetext",
+              "label": "What does the customer want? (systems, goals, special wishes)",
+              "required": true
+            }
+          ]
+        },
+        {
+          "id": "pv_roof",
+          "title": "PV: Roof planning",
+          "items": [
+            {
+              "id": "roof_hint",
+              "type": "Description",
+              "label": "Photograph every roof surface that could carry modules, plus one close-up of the tiles."
+            },
+            {
+              "id": "roof_tile_type",
+              "type": "Radio",
+              "label": "Roof tile type",
+              "options": [
+                "Beaver tail",
+                "Flat tile",
+                "Hollow pan tile",
+                "Frankfurt pan tile",
+                "Other"
+              ],
+              "required": true,
+              "from_context": true,
+              "hint": "Beaver tail: flat tiles with a rounded lower edge, laid like fish scales. Frankfurt pan: concrete tile with a regular double-wave profile. Hollow pan: clay tile with one deep trough. Flat tile: flat, rectangular, interlocking. Other: anything that is not a tile, e.g. corrugated sheets, slate, bitumen or a gravel flat roof."
+            },
+            {
+              "id": "roof_obstacles",
+              "type": "Checkbox",
+              "label": "Obstacles and shading on the roof",
+              "options": [
+                "Chimney",
+                "Skylight",
+                "Dormer",
+                "Satellite dish",
+                "Shading by trees",
+                "None"
+              ],
+              "hint": "Tick None only when it is clear there are none."
+            },
+            {
+              "id": "solar_on_roof",
+              "type": "Checkbox",
+              "label": "Solar already on the roof",
+              "options": [
+                "PV system",
+                "Solar thermal collectors",
+                "None"
+              ],
+              "hint": "PV modules show a grid of cells. Solar thermal collectors are one to three large glazed panels with pipes. None only when someone says the roof has no solar on it."
+            },
+            {
+              "id": "existing_wallbox",
+              "type": "Radio",
+              "label": "Is there already a wallbox?",
+              "options": [
+                "Yes",
+                "No"
+              ],
+              "flags_when": {
+                "Yes": "existing_wallbox"
+              }
+            },
+            {
+              "id": "photos_roof_surfaces",
+              "type": "Image",
+              "label": "Photos of the roof surfaces",
+              "required": true,
+              "from_context": true,
+              "hint": "Whole roof surfaces or the whole house with its roof."
+            },
+            {
+              "id": "photos_roof_tiles",
+              "type": "Image",
+              "label": "Close-up of the roof covering",
+              "hint": "Close-up where the individual tiles or sheets are recognisable."
+            }
+          ]
+        },
+        {
+          "id": "pv_meter",
+          "title": "PV: Meter cabinet",
+          "items": [
+            {
+              "id": "meter_cabinet_replacement",
+              "type": "Radio",
+              "label": "Meter cabinet replacement needed?",
+              "options": [
+                "Yes",
+                "No",
+                "Not sure"
+              ],
+              "required": true,
+              "from_context": true,
+              "flags_when": {
+                "Yes": "old_meter_cabinet"
+              },
+              "hint": "Yes for a wooden board, screw-in fuses or no free meter space. No for a modern cabinet with DIN-rail breakers and free space."
+            },
+            {
+              "id": "meter_type",
+              "type": "Radio",
+              "label": "Electricity meter type",
+              "options": [
+                "Analogue (Ferraris)",
+                "Digital"
+              ],
+              "hint": "The ELECTRICITY meter only. Analogue (Ferraris) has a spinning disc and number wheels; Digital has an LCD. A gas or water meter (pipes attached) does not count."
+            },
+            {
+              "id": "main_fuse_rating",
+              "type": "Freetext",
+              "label": "Main fuse rating at the house connection (A)",
+              "hint": "Only if it can be read or the customer states it, e.g. '3 x 35 A'."
+            },
+            {
+              "id": "photos_meter_cabinet",
+              "type": "Image",
+              "label": "Photos of the meter cabinet (open)",
+              "required": true,
+              "hint": "The cabinet or meter board as a whole."
+            },
+            {
+              "id": "photo_meter",
+              "type": "Image",
+              "label": "Close-up of the meter",
+              "hint": "A single meter or its display filling the frame."
+            },
+            {
+              "id": "photo_house_connection_box",
+              "type": "Image",
+              "label": "Photo of the house connection box",
+              "required": true,
+              "hint": "The box where the grid cable enters the house, with the main fuses."
+            }
+          ]
+        },
+        {
+          "id": "pv_building",
+          "title": "PV: Building & scaffolding",
+          "items": [
+            {
+              "id": "scaffolding_possible",
+              "type": "Radio",
+              "label": "Can scaffolding be set up?",
+              "options": [
+                "Yes",
+                "No"
+              ],
+              "required": true,
+              "from_context": true,
+              "hint": "No when a photo shows a blocker along the facade: a conservatory, a steep or overgrown slope, or a very narrow passage. Yes only from a photo taken to show firm, level ground at least a metre wide along a facade. A general view of the house from the street or garden is not evidence either way."
+            },
+            {
+              "id": "photos_building_exterior",
+              "type": "Image",
+              "label": "Photos of the building exterior and access",
+              "hint": "Facades, paths and ground around the house where scaffolding would stand."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "heat_pump",
+      "title": "Heat pump",
+      "segments": [
+        {
+          "id": "hp_basics",
+          "title": "Heat pump: Basics",
+          "items": [
+            {
+              "id": "current_heating",
+              "type": "Radio",
+              "label": "Current heating system",
+              "options": [
+                "Gas",
+                "Oil",
+                "Electric",
+                "Other"
+              ],
+              "required": true
+            },
+            {
+              "id": "hot_water_supply",
+              "type": "Checkbox",
+              "label": "How is hot water supplied?",
+              "options": [
+                "Hot water tank",
+                "Instantaneous water heater"
+              ],
+              "required": true,
+              "from_context": true,
+              "hint": "Hot water tank: a separate storage cylinder. Instantaneous water heater: a small unit at the tap, or a combi boiler that heats water on demand with no cylinder."
+            },
+            {
+              "id": "photos_heating_system",
+              "type": "Image",
+              "label": "Photos of the heating system",
+              "required": true,
+              "hint": "Boiler, burner, hot water cylinder or water heater."
+            }
+          ]
+        },
+        {
+          "id": "hp_outdoor",
+          "title": "Heat pump: Outdoor area",
+          "items": [
+            {
+              "id": "hp_distance_neighbours",
+              "type": "Radio",
+              "label": "Distance of the heat pump location to neighbouring buildings",
+              "options": [
+                ">50 m",
+                "20-50 m",
+                "10-20 m",
+                "5-10 m",
+                "<5 m"
+              ],
+              "required": true,
+              "from_context": true,
+              "flags_when": {
+                "<5 m": "hp_close_to_neighbours"
+              },
+              "hint": "Distance from the planned outdoor unit to the nearest neighbouring BUILDING, not to a fence, hedge or property line. A distance stated in the conversation is a clear answer. From a photo it is only a rough estimate: answer only if a neighbouring building is visible, and keep confidence at 0.5 or lower unless the neighbour's wall is plainly within a few steps."
+            },
+            {
+              "id": "photos_hp_location",
+              "type": "Image",
+              "label": "Photos of the planned heat pump location",
+              "required": true,
+              "hint": "Garden, side passage or terrace area where the outdoor unit could stand."
+            },
+            {
+              "id": "photos_wall_opening",
+              "type": "Image",
+              "label": "Photos of the planned wall opening",
+              "hint": "Marked spot on a wall or wall base where pipes will pass through."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "signoff",
+      "title": "Quality & sign-off",
+      "segments": [
+        {
+          "id": "signoff_main",
+          "title": "Sign-off",
+          "items": [
+            {
+              "id": "photo_quality_ok",
+              "type": "Radio",
+              "label": "Are all photos sharp and usable?",
+              "options": [
+                "Yes",
+                "No"
+              ],
+              "computed": "photo_quality"
+            },
+            {
+              "id": "signature_consultant",
+              "type": "Signature",
+              "label": "Signature of the consultant"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

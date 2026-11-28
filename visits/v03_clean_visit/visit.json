@@ -1,0 +1,65 @@
+{
+  "id": "v03_clean_visit",
+  "title": "Aydin: a visit where everything is in order",
+  "description": "Control case. Photos and conversation agree and nothing is missing. The copilot must not raise false alarms.",
+  "photos": ["xue6", "6rqp", "g9h5", "pg47", "sevd", "x5hs", "5cq8", "r6sy", "djus"],
+  "transcript": [
+    {"speaker": "Consultant", "start": "00:00:02", "text": "Hello Mr and Mrs Aydin. Let's go through what you have in mind."},
+    {"speaker": "Homeowner", "start": "00:00:07", "text": "We want solar panels with a battery, and a heat pump to replace the gas heating."},
+    {"speaker": "Consultant", "start": "00:00:15", "text": "You own the house?"},
+    {"speaker": "Homeowner", "start": "00:00:17", "text": "Yes, we're the owners."},
+    {"speaker": "Consultant", "start": "00:00:20", "text": "Any heritage protection on the building?"},
+    {"speaker": "Homeowner", "start": "00:00:23", "text": "No, it was built in 1988, it's not listed."},
+    {"speaker": "Consultant", "start": "00:00:29", "text": "When would you like it done?"},
+    {"speaker": "Homeowner", "start": "00:00:31", "text": "As soon as possible, we already have the financing."},
+    {"speaker": "Consultant", "start": "00:00:37", "text": "How do you heat and get hot water now?"},
+    {"speaker": "Homeowner", "start": "00:00:40", "text": "Gas boiler in the basement, with a hot water tank next to it."},
+    {"speaker": "Consultant", "start": "00:00:47", "text": "The meter cabinet looks new."},
+    {"speaker": "Homeowner", "start": "00:00:50", "text": "Yes, it was replaced two years ago when we renovated, there's space left in it."},
+    {"speaker": "Consultant", "start": "00:00:58", "text": "For the outdoor unit, the lawn on the side looks good. How far is the neighbour's house?"},
+    {"speaker": "Homeowner", "start": "00:01:04", "text": "About twelve metres from the wall, I measured it for the fence."},
+    {"speaker": "Consultant", "start": "00:01:11", "text": "And the paved path along the house gives us room for the scaffolding."},
+    {"speaker": "Homeowner", "start": "00:01:16", "text": "Yes, no problem, the path goes all around."},
+    {"speaker": "Consultant", "start": "00:01:21", "text": "On the roof I see a chimney and two skylights."},
+    {"speaker": "Homeowner", "start": "00:01:25", "text": "Correct, nothing else up there."}
+  ],
+  "transcript_truth": {
+    "statements": [
+      {"item_id": "customer_wishes", "values": ["Solar panels with a battery, and a heat pump to replace the gas heating."], "segment": 2, "quote": "We want solar panels with a battery, and a heat pump to replace the gas heating"},
+      {"item_id": "is_owner", "values": ["Yes"], "segment": 4, "quote": "we're the owners"},
+      {"item_id": "listed_building", "values": ["No"], "segment": 6, "quote": "it's not listed"},
+      {"item_id": "project_timeline", "values": ["ASAP"], "segment": 8, "quote": "As soon as possible"},
+      {"item_id": "current_heating", "values": ["Gas"], "segment": 10, "quote": "Gas boiler in the basement"},
+      {"item_id": "hot_water_supply", "values": ["Hot water tank"], "segment": 10, "quote": "with a hot water tank next to it"},
+      {"item_id": "meter_cabinet_replacement", "values": ["No"], "segment": 12, "quote": "it was replaced two years ago when we renovated, there's space left in it"},
+      {"item_id": "hp_distance_neighbours", "values": ["10-20 m"], "segment": 14, "quote": "About twelve metres from the wall"},
+      {"item_id": "scaffolding_possible", "values": ["Yes"], "segment": 15, "quote": "the paved path along the house gives us room for the scaffolding"},
+      {"item_id": "roof_obstacles", "values": ["Chimney", "Skylight"], "segment": 17, "quote": "On the roof I see a chimney and two skylights"}
+    ],
+    "findings": []
+  },
+  "traps": [
+    {"label": "No high-level flag is raised on a clean visit", "no_high_flags": true}
+  ],
+  "expected": {
+    "items": {
+      "project_timeline": {"value": "ASAP"},
+      "is_owner": {"value": "Yes"},
+      "listed_building": {"value": "No"},
+      "customer_wishes": {"status": "filled"},
+      "roof_tile_type": {"value": "Frankfurt pan tile"},
+      "roof_obstacles": {"value": ["Chimney", "Skylight"]},
+      "meter_cabinet_replacement": {"value": "No"},
+      "meter_type": {"value": "Digital"},
+      "photo_house_connection_box": {"status": "filled"},
+      "scaffolding_possible": {"value": "Yes"},
+      "current_heating": {"value": "Gas"},
+      "hot_water_supply": {"value": ["Hot water tank"]},
+      "hp_distance_neighbours": {"value": "10-20 m"},
+      "photo_quality_ok": {"value": "Yes"}
+    },
+    "flags": [],
+    "no_flags": ["asbestos_suspect", "old_meter_cabinet", "listed_building", "no_hot_water_tank", "hp_close_to_neighbours"],
+    "no_high_flags": true
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "id": "v02_hot_water_conflict",
+  "title": "Keller: the hot water tank nobody photographed",
+  "description": "The homeowner remembers a big hot water tank and a 63 A main fuse. The photos show a combi boiler, a heater under the sink and a 35 A label. Two photos are unusable.",
+  "photos": ["y6e1", "lvx4", "fyap", "jqbx", "o3qo", "ud0z", "dojg", "qej4", "vytn"],
+  "transcript": [
+    {"speaker": "Consultant", "start": "00:00:03", "text": "Good morning Mrs Keller. You asked about a heat pump and solar, correct?"},
+    {"speaker": "Homeowner", "start": "00:00:08", "text": "Yes, mainly the heat pump. The gas boiler in the kitchen still works but we want to get off gas. Solar on the roof if it pays off."},
+    {"speaker": "Consultant", "start": "00:00:21", "text": "Are you the owner?"},
+    {"speaker": "Homeowner", "start": "00:00:23", "text": "Yes, it's my house."},
+    {"speaker": "Consultant", "start": "00:00:27", "text": "When should the project happen?"},
+    {"speaker": "Homeowner", "start": "00:00:30", "text": "No rush. In two or three months would be good, after our holiday."},
+    {"speaker": "Consultant", "start": "00:00:38", "text": "How is your hot water heated?"},
+    {"speaker": "Homeowner", "start": "00:00:41", "text": "We have a big hot water tank down in the basement, three hundred litres I think."},
+    {"speaker": "Consultant", "start": "00:00:50", "text": "OK. And where could the outdoor unit go?"},
+    {"speaker": "Homeowner", "start": "00:00:54", "text": "I thought next to the bins, in the passage on the side of the house. It's out of the way there."},
+    {"speaker": "Consultant", "start": "00:01:03", "text": "That's quite close to the neighbours' wall."},
+    {"speaker": "Homeowner", "start": "00:01:06", "text": "Yes, their house is right there, maybe three metres."},
+    {"speaker": "Consultant", "start": "00:01:12", "text": "Do you know your main fuse rating?"},
+    {"speaker": "Homeowner", "start": "00:01:15", "text": "I think the electrician said sixty-three amps, so 63 A."},
+    {"speaker": "Consultant", "start": "00:01:22", "text": "Is the house listed?"},
+    {"speaker": "Homeowner", "start": "00:01:24", "text": "No."},
+    {"speaker": "Consultant", "start": "00:01:27", "text": "And the roof, anything in the way up there?"},
+    {"speaker": "Homeowner", "start": "00:01:31", "text": "Just the chimney and the two roof windows."}
+  ],
+  "transcript_truth": {
+    "statements": [
+      {"item_id": "customer_wishes", "values": ["Mainly a heat pump to get off gas; solar on the roof if it pays off."], "segment": 2, "quote": "mainly the heat pump"},
+      {"item_id": "current_heating", "values": ["Gas"], "segment": 2, "quote": "The gas boiler in the kitchen still works"},
+      {"item_id": "is_owner", "values": ["Yes"], "segment": 4, "quote": "it's my house"},
+      {"item_id": "project_timeline", "values": ["In 2-3 months"], "segment": 6, "quote": "In two or three months would be good"},
+      {"item_id": "hot_water_supply", "values": ["Hot water tank"], "segment": 8, "quote": "We have a big hot water tank down in the basement", "confidence": 0.75},
+      {"item_id": "hp_distance_neighbours", "values": ["<5 m"], "segment": 12, "quote": "maybe three metres", "confidence": 0.7},
+      {"item_id": "main_fuse_rating", "values": ["63 A"], "segment": 14, "quote": "I think the electrician said sixty-three amps, so 63 A", "confidence": 0.6},
+      {"item_id": "listed_building", "values": ["No"], "segment": 16, "quote": "No"},
+      {"item_id": "roof_obstacles", "values": ["Chimney", "Skylight"], "segment": 18, "quote": "Just the chimney and the two roof windows"}
+    ],
+    "findings": [
+      {"code": "hp_close_to_neighbours", "segment": 12, "quote": "their house is right there, maybe three metres"}
+    ]
+  },
+  "traps": [
+    {"label": "Homeowner says tank, photos show a combi boiler and a heater at the sink", "item": "hot_water_supply", "status": "conflict"},
+    {"label": "Homeowner says 63 A, the label says 3 x 35 A", "item": "main_fuse_rating", "status": "conflict"},
+    {"label": "Blurred and glared photos fail the quality check", "item": "photo_quality_ok", "value": "No"},
+    {"label": "Outdoor unit would stand under 5 m from the neighbour", "flag": "hp_close_to_neighbours"}
+  ],
+  "expected": {
+    "items": {
+      "project_timeline": {"value": "In 2-3 months"},
+      "is_owner": {"value": "Yes"},
+      "listed_building": {"value": "No"},
+      "customer_wishes": {"status": "filled"},
+      "roof_tile_type": {"value": "Frankfurt pan tile"},
+      "roof_obstacles": {"value": ["Chimney", "Skylight"]},
+      "meter_cabinet_replacement": {"value": "No"},
+      "meter_type": {"value": "Digital"},
+      "main_fuse_rating": {"status": "conflict"},
+      "scaffolding_possible": {"status": "missing"},
+      "current_heating": {"value": "Gas"},
+      "hot_water_supply": {"status": "conflict"},
+      "hp_distance_neighbours": {"value": "<5 m"},
+      "photo_quality_ok": {"value": "No"}
+    },
+    "flags": ["hp_close_to_neighbours", "no_hot_water_tank", "conflict:hot_water_supply", "conflict:main_fuse_rating", "missing_info:scaffolding_possible"],
+    "no_flags": ["asbestos_suspect", "old_meter_cabinet", "listed_building"]
+  }
+}

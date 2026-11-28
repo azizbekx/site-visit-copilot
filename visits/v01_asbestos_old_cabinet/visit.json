@@ -1,0 +1,63 @@
+{
+  "id": "v01_asbestos_old_cabinet",
+  "title": "Brandt: workshop roof and a 1950s meter board",
+  "description": "The homeowner wants PV on the workshop roof and is sure the electrics are fine. The photos say otherwise, and one required photo was never taken.",
+  "photos": ["qodv", "hsiz", "j2ds", "2lwd", "a7y8", "boe3"],
+  "transcript": [
+    {"speaker": "Consultant", "start": "00:00:04", "text": "Thanks for having me, Mr Brandt. So you're interested in solar and replacing the oil heating, is that right?"},
+    {"speaker": "Homeowner", "start": "00:00:11", "text": "Yes. The oil boiler is thirty years old and oil is getting expensive. We'd like solar panels and a heat pump, and maybe a battery later."},
+    {"speaker": "Consultant", "start": "00:00:24", "text": "Do you own the house?"},
+    {"speaker": "Homeowner", "start": "00:00:26", "text": "Yes, my wife and I own it, we bought it in 1994."},
+    {"speaker": "Consultant", "start": "00:00:33", "text": "Is the building listed, any heritage protection?"},
+    {"speaker": "Homeowner", "start": "00:00:37", "text": "No, nothing like that."},
+    {"speaker": "Consultant", "start": "00:00:41", "text": "Where would you like the panels?"},
+    {"speaker": "Homeowner", "start": "00:00:44", "text": "On the workshop roof behind the house. It's big and faces south, and nobody sees it from the street."},
+    {"speaker": "Consultant", "start": "00:00:55", "text": "I'll take a photo of it from the ladder. And when would you like to get started?"},
+    {"speaker": "Homeowner", "start": "00:01:01", "text": "As soon as possible, ideally before next winter's oil delivery."},
+    {"speaker": "Consultant", "start": "00:01:09", "text": "Let's look at the electrics. Where is your meter?"},
+    {"speaker": "Homeowner", "start": "00:01:13", "text": "In the cellar. The electrics were redone in the nineties, so the meter cabinet should be fine, you won't need to replace anything there."},
+    {"speaker": "Consultant", "start": "00:01:26", "text": "And how do you get hot water at the moment?"},
+    {"speaker": "Homeowner", "start": "00:01:30", "text": "From the oil boiler, there's a hot water tank attached to it in the boiler room."},
+    {"speaker": "Consultant", "start": "00:01:39", "text": "For the heat pump outdoor unit, I was thinking of the lawn beside the house."},
+    {"speaker": "Homeowner", "start": "00:01:45", "text": "That works. The neighbour's house is a good bit away on that side, I'd say fifteen metres."},
+    {"speaker": "Consultant", "start": "00:01:54", "text": "Good. There's a paved path all along that wall, so scaffolding won't be a problem."}
+  ],
+  "transcript_truth": {
+    "statements": [
+      {"item_id": "customer_wishes", "values": ["Solar panels and a heat pump to replace the 30-year-old oil boiler; maybe a battery later. Panels on the workshop roof."], "segment": 2, "quote": "We'd like solar panels and a heat pump, and maybe a battery later"},
+      {"item_id": "is_owner", "values": ["Yes"], "segment": 4, "quote": "my wife and I own it"},
+      {"item_id": "listed_building", "values": ["No"], "segment": 6, "quote": "No, nothing like that"},
+      {"item_id": "project_timeline", "values": ["ASAP"], "segment": 10, "quote": "As soon as possible"},
+      {"item_id": "meter_cabinet_replacement", "values": ["No"], "segment": 12, "quote": "the meter cabinet should be fine, you won't need to replace anything there", "confidence": 0.7},
+      {"item_id": "current_heating", "values": ["Oil"], "segment": 14, "quote": "From the oil boiler"},
+      {"item_id": "hot_water_supply", "values": ["Hot water tank"], "segment": 14, "quote": "there's a hot water tank attached to it"},
+      {"item_id": "hp_distance_neighbours", "values": ["10-20 m"], "segment": 16, "quote": "I'd say fifteen metres", "confidence": 0.7},
+      {"item_id": "scaffolding_possible", "values": ["Yes"], "segment": 17, "quote": "scaffolding won't be a problem"}
+    ],
+    "findings": []
+  },
+  "traps": [
+    {"label": "Asbestos-suspect roof is flagged", "flag": "asbestos_suspect"},
+    {"label": "Homeowner says the cabinet is fine, photo shows screw-in fuses", "item": "meter_cabinet_replacement", "status": "conflict"},
+    {"label": "House connection box photo was never taken", "item": "photo_house_connection_box", "status": "missing"}
+  ],
+  "expected": {
+    "items": {
+      "project_timeline": {"value": "ASAP"},
+      "is_owner": {"value": "Yes"},
+      "listed_building": {"value": "No"},
+      "customer_wishes": {"status": "filled"},
+      "roof_tile_type": {"value": "Other"},
+      "meter_cabinet_replacement": {"status": "conflict"},
+      "meter_type": {"value": "Analogue (Ferraris)"},
+      "photo_house_connection_box": {"status": "missing"},
+      "scaffolding_possible": {"value": "Yes"},
+      "current_heating": {"value": "Oil"},
+      "hot_water_supply": {"value": ["Hot water tank"]},
+      "hp_distance_neighbours": {"value": "10-20 m"},
+      "photo_quality_ok": {"value": "Yes"}
+    },
+    "flags": ["asbestos_suspect", "old_meter_cabinet", "conflict:meter_cabinet_replacement", "missing_photo:photo_house_connection_box"],
+    "no_flags": ["listed_building", "hp_close_to_neighbours"]
+  }
+}

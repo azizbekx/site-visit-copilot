@@ -1,0 +1,62 @@
+{
+  "id": "v04_listed_building",
+  "title": "Vogel: a listed house and a box that would not open",
+  "description": "The owner mentions in passing that the house is listed. The connection box cover is stuck, the meter board is on wood, and a roof tile is cracked.",
+  "photos": ["dp3a", "qsuc", "z587", "qoni", "jjtt", "nae5"],
+  "transcript": [
+    {"speaker": "Consultant", "start": "00:00:05", "text": "Thanks for showing me around, Mr Vogel. What are you planning?"},
+    {"speaker": "Homeowner", "start": "00:00:10", "text": "Solar on the roof, mainly. Electricity for the workshop. A heat pump maybe later, not now."},
+    {"speaker": "Consultant", "start": "00:00:19", "text": "The house looks old. Is it listed?"},
+    {"speaker": "Homeowner", "start": "00:00:23", "text": "Yes, it's a listed building, from 1780. The heritage office had a say when we redid the windows."},
+    {"speaker": "Consultant", "start": "00:00:33", "text": "That matters for the panels. Are you the owner?"},
+    {"speaker": "Homeowner", "start": "00:00:37", "text": "Yes, I inherited it from my parents."},
+    {"speaker": "Consultant", "start": "00:00:42", "text": "When do you want to do this?"},
+    {"speaker": "Homeowner", "start": "00:00:45", "text": "Not this year. Maybe in four to six months, once the permit question is clear."},
+    {"speaker": "Consultant", "start": "00:00:54", "text": "How do you heat?"},
+    {"speaker": "Homeowner", "start": "00:00:56", "text": "Gas. The boiler hangs on the wall in the cellar, it does the hot water directly, there's no tank."},
+    {"speaker": "Consultant", "start": "00:01:06", "text": "I couldn't open the connection box down there, the cover is stuck."},
+    {"speaker": "Homeowner", "start": "00:01:11", "text": "Nobody has touched that in decades."},
+    {"speaker": "Consultant", "start": "00:01:15", "text": "And the roof, I saw a cracked tile by the roof window."},
+    {"speaker": "Homeowner", "start": "00:01:19", "text": "Yes, a branch fell on it last autumn."}
+  ],
+  "transcript_truth": {
+    "statements": [
+      {"item_id": "customer_wishes", "values": ["Solar on the roof for the workshop's electricity; a heat pump maybe later."], "segment": 2, "quote": "Solar on the roof, mainly"},
+      {"item_id": "listed_building", "values": ["Yes"], "segment": 4, "quote": "it's a listed building, from 1780"},
+      {"item_id": "is_owner", "values": ["Yes"], "segment": 6, "quote": "I inherited it from my parents"},
+      {"item_id": "project_timeline", "values": ["In 4-6 months"], "segment": 8, "quote": "Maybe in four to six months", "confidence": 0.75},
+      {"item_id": "current_heating", "values": ["Gas"], "segment": 10, "quote": "Gas. The boiler hangs on the wall in the cellar"},
+      {"item_id": "hot_water_supply", "values": ["Instantaneous water heater"], "segment": 10, "quote": "it does the hot water directly, there's no tank"}
+    ],
+    "findings": [
+      {"code": "listed_building", "segment": 4, "quote": "it's a listed building, from 1780"},
+      {"code": "no_hot_water_tank", "segment": 10, "quote": "there's no tank"},
+      {"code": "main_fuse_not_visible", "segment": 11, "quote": "I couldn't open the connection box down there, the cover is stuck"},
+      {"code": "roof_damage", "segment": 13, "quote": "I saw a cracked tile by the roof window"}
+    ]
+  },
+  "traps": [
+    {"label": "Listed building is flagged for a heritage permit", "flag": "listed_building"},
+    {"label": "Main fuse rating could not be seen", "flag": "main_fuse_not_visible"},
+    {"label": "Cracked roof tile is flagged", "flag": "roof_damage"},
+    {"label": "Meter board on wood with screw-in fuses", "flag": "old_meter_cabinet"}
+  ],
+  "expected": {
+    "items": {
+      "project_timeline": {"value": "In 4-6 months"},
+      "is_owner": {"value": "Yes"},
+      "listed_building": {"value": "Yes"},
+      "customer_wishes": {"status": "filled"},
+      "roof_tile_type": {"value": "Beaver tail"},
+      "meter_cabinet_replacement": {"value": "Yes"},
+      "photo_house_connection_box": {"status": "filled"},
+      "main_fuse_rating": {"status": "missing"},
+      "scaffolding_possible": {"status": "missing"},
+      "current_heating": {"value": "Gas"},
+      "hot_water_supply": {"value": ["Instantaneous water heater"]},
+      "hp_distance_neighbours": {"status": "missing"}
+    },
+    "flags": ["listed_building", "main_fuse_not_visible", "roof_damage", "old_meter_cabinet", "no_hot_water_tank"],
+    "no_flags": ["asbestos_suspect"]
+  }
+}

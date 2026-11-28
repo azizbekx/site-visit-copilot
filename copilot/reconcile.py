@@ -1,0 +1,220 @@
+"""Step 4: cross-check the two sources and decide every checklist item. No model calls.
+
+Photos and transcript are read independently (steps 2 and 3), so a disagreement between them
+is real information, not a model arguing with itself.
+"""
+from __future__ import annotations
+
+import re
+
+from .checklist import Checklist, Item
+from .models import Candidate, Evidence, ItemAnswer, Observation, PhotoReading, TranscriptReading
+
+MIN_CONFIDENCE = 0.6  # below this a single-source answer goes to a human
+MIN_VOTE = 0.5  # a checkbox option needs this much support to count
+
+
+def _combine(confidences: list[float]) -> float:
+    """Independent agreeing sources: 1 - product of doubts."""
+    doubt = 1.0
+    for c in confidences:
+        doubt *= 1.0 - max(0.0, min(c, 0.99))
+    return round(1.0 - doubt, 3)
+
+
+def _tally(observations: list[Observation]) -> dict[str, float]:
+    by_value: dict[str, list[float]] = {}
+    for o in observations:
+        for v in o.values:
+            by_value.setdefault(v, []).append(o.confidence)
+    return {v: _combine(cs) for v, cs in by_value.items()}
+
+
+def _evidence_for(observations: list[Observation], values: list[str]) -> list[Evidence]:
+    return [o.evidence for o in observations if set(o.values) & set(values)]
+
+
+def _numbers(text: str) -> set[str]:
+    return set(re.findall(r"\d+", text))
+
+
+def _describe(source: str, values: list[str]) -> str:
+    return f"{source} says {', '.join(values)}"
+
+
+def _radio(item: Item, photo: list[Observation], spoken: list[Observation]) -> ItemAnswer:
+    ans = ItemAnswer(item_id=item.id, type=item.type)
+    p_tally, s_tally = _tally(photo), _tally(spoken)
+    p_best = max(p_tally, key=p_tally.get) if p_tally else None
+    # people correct themselves mid-conversation: the last confident statement wins
+    confident = [o for o in spoken if o.confidence >= MIN_VOTE]
+    s_best = (confident[-1].values[0] if confident else max(s_tally, key=s_tally.get)) if s_tally else None
+
+    if p_best:
+        ans.candidates.append(Candidate(source="photo", values=[p_best], confidence=p_tally[p_best]))
+    if s_best:
+        ans.candidates.append(Candidate(source="transcript", values=[s_best], confidence=s_tally[s_best]))
+
+    # two photos that each clearly show a different answer
+    rivals = [v for v, c in p_tally.items() if v != p_best and c >= MIN_CONFIDENCE]
+    if p_best and p_tally[p_best] >= MIN_CONFIDENCE and rivals:
+        ans.status, ans.value = "conflict", p_best
+        ans.confidence = p_tally[p_best]
+        ans.evidence = _evidence_for(photo, [p_best, *rivals]) + _evidence_for(spoken, [s_best] if s_best else [])
+        ans.note = f"Photos disagree: {p_best} vs {', '.join(rivals)}. They may show different parts of the building."
+        return ans
+
+    if p_best and s_best:
+        ans.evidence = _evidence_for(photo, [p_best]) + _evidence_for(spoken, [s_best])
+        if p_best == s_best:
+            ans.status, ans.value = "filled", p_best
+            ans.confidence = _combine([p_tally[p_best], s_tally[s_best]])
+        elif min(p_tally[p_best], s_tally[s_best]) <= MIN_VOTE and max(p_tally[p_best], s_tally[s_best]) >= MIN_CONFIDENCE:
+            # a weak hint from one source is not a contradiction of a clear answer from the other
+            strong, weak = (("photo", p_best), ("conversation", s_best)) if p_tally[p_best] > s_tally[s_best] else (("conversation", s_best), ("photo", p_best))
+            ans.status, ans.value = "filled", strong[1]
+            ans.confidence = max(p_tally[p_best], s_tally[s_best])
+            ans.note = f"The {weak[0]} weakly suggests {weak[1]}; the {strong[0]} is clear."
+        else:
+            # propose what the photo shows, but a human decides
+            ans.status, ans.value = "conflict", p_best
+            ans.confidence = p_tally[p_best]
+            ans.note = f"The {_describe('photo', [p_best])}, but the {_describe('conversation', [s_best])}."
+        return ans
+
+    best, tally, obs = (p_best, p_tally, photo) if p_best else (s_best, s_tally, spoken)
+    if best is None:
+        return ans  # missing
+    ans.value, ans.confidence, ans.evidence = best, tally[best], _evidence_for(obs, [best])
+    ans.status = "filled" if tally[best] >= MIN_CONFIDENCE else "needs_human"
+    if ans.status == "needs_human":
+        ans.note = "Only weak evidence for this answer."
+    return ans
+
+
+def _checkbox(item: Item, photo: list[Observation], spoken: list[Observation]) -> ItemAnswer:
+    ans = ItemAnswer(item_id=item.id, type=item.type, value=[])
+    p_tally, s_tally = _tally(photo), _tally(spoken)
+    p_set = [v for v in item.options if p_tally.get(v, 0) >= MIN_VOTE]
+    s_set = [v for v in item.options if s_tally.get(v, 0) >= MIN_VOTE]
+    if p_set:
+        ans.candidates.append(Candidate(source="photo", values=p_set, confidence=min(p_tally[v] for v in p_set)))
+    if s_set:
+        ans.candidates.append(Candidate(source="transcript", values=s_set, confidence=min(s_tally[v] for v in s_set)))
+    if not p_set and not s_set:
+        weak = [v for v in item.options if v in p_tally or v in s_tally]
+        if weak:
+            ans.status, ans.value = "needs_human", weak
+            ans.evidence = _evidence_for(photo + spoken, weak)
+            ans.note = "Only weak evidence for this answer."
+        return ans
+
+    ans.evidence = _evidence_for(photo, p_set) + _evidence_for(spoken, s_set)
+    if p_set and s_set and not set(p_set) & set(s_set):
+        ans.status, ans.value = "conflict", p_set
+        ans.confidence = min(p_tally[v] for v in p_set)
+        ans.note = f"The {_describe('photo', p_set)}, but the {_describe('conversation', s_set)}."
+        return ans
+    union = [v for v in item.options if v in p_set or v in s_set]
+    if len(union) > 1:
+        union = [v for v in union if v != "None"]  # "None" cannot stand next to a real option
+    ans.status, ans.value = "filled", union
+    ans.confidence = round(min(_combine([p_tally.get(v, 0), s_tally.get(v, 0)]) for v in union), 3)
+    return ans
+
+
+def _freetext(item: Item, photo: list[Observation], spoken: list[Observation]) -> ItemAnswer:
+    ans = ItemAnswer(item_id=item.id, type=item.type)
+    p = max(photo, key=lambda o: o.confidence, default=None)
+    s = max(spoken, key=lambda o: o.confidence, default=None)
+    if p:
+        ans.candidates.append(Candidate(source="photo", values=p.values, confidence=p.confidence))
+    if s:
+        ans.candidates.append(Candidate(source="transcript", values=s.values, confidence=s.confidence))
+    if p and s:
+        ans.evidence = [p.evidence, s.evidence]
+        pn, sn = _numbers(p.values[0]), _numbers(s.values[0])
+        if pn and sn and not pn & sn:
+            ans.status, ans.value, ans.confidence = "conflict", p.values[0], p.confidence
+            ans.note = f"The photo shows '{p.values[0]}', but the conversation says '{s.values[0]}'."
+        else:
+            ans.status, ans.value = "filled", p.values[0]
+            ans.confidence = _combine([p.confidence, s.confidence])
+        return ans
+    one = p or s
+    if one is None:
+        return ans
+    ans.value, ans.confidence, ans.evidence = one.values[0], one.confidence, [one.evidence]
+    ans.status = "filled" if one.confidence >= MIN_CONFIDENCE else "needs_human"
+    return ans
+
+
+def _image(item: Item, photos: list[PhotoReading]) -> ItemAnswer:
+    ans = ItemAnswer(item_id=item.id, type=item.type, value=[])
+    for reading in photos:
+        if item.id in reading.slots:
+            ans.value.append(reading.photo_id)
+            ans.evidence.append(Evidence(type="photo", photo_id=reading.photo_id, note=reading.description))
+    if ans.value:
+        ans.status = "filled"
+        unusable = [r.photo_id for r in photos if r.photo_id in ans.value and not r.quality.usable]
+        if unusable and len(unusable) == len(ans.value):
+            ans.status = "needs_human"
+            ans.note = "The only photo for this slot is not usable. Retake it."
+    else:
+        ans.note = "No photo for this slot." if item.required else None
+    return ans
+
+
+def _computed(item: Item, photos: list[PhotoReading]) -> ItemAnswer:
+    ans = ItemAnswer(item_id=item.id, type=item.type)
+    if item.computed == "photo_quality" and photos:
+        bad = [r for r in photos if not r.quality.usable]
+        ans.status, ans.confidence = "filled", 1.0
+        ans.value = "No" if bad else "Yes"
+        ans.evidence = [Evidence(type="rule", photo_id=r.photo_id, note=", ".join(r.quality.issues)) for r in bad] or [
+            Evidence(type="rule", note=f"All {len(photos)} photos passed the quality check.")]
+        ans.note = f"{len(bad)} of {len(photos)} photos failed the quality check." if bad else None
+    return ans
+
+
+def reconcile(
+    checklist: Checklist,
+    photos: list[PhotoReading],
+    transcript: TranscriptReading,
+    previous: dict[str, ItemAnswer] | None = None,
+) -> dict[str, ItemAnswer]:
+    previous = previous or {}
+    photo_obs: dict[str, list[Observation]] = {}
+    for reading in photos:
+        if not reading.quality.usable:
+            continue  # an unusable photo is not evidence for anything
+        for o in reading.observations:
+            photo_obs.setdefault(o.item_id, []).append(o)
+    spoken_obs: dict[str, list[Observation]] = {}
+    for o in transcript.statements:
+        spoken_obs.setdefault(o.item_id, []).append(o)
+
+    out: dict[str, ItemAnswer] = {}
+    for item in checklist.items():
+        if item.type in ("Title", "Description"):
+            continue
+        old = previous.get(item.id)
+        if old and old.locked:
+            out[item.id] = old  # a human decided; never overwrite
+            continue
+        p, s = photo_obs.get(item.id, []), spoken_obs.get(item.id, [])
+        if item.type == "Signature":
+            ans = ItemAnswer(item_id=item.id, type=item.type, status="skipped", note="A human signs.")
+        elif item.computed:
+            ans = _computed(item, photos)
+        elif item.type == "Image":
+            ans = _image(item, photos)
+        elif item.type == "Radio":
+            ans = _radio(item, p, s)
+        elif item.type == "Checkbox":
+            ans = _checkbox(item, p, s)
+        else:
+            ans = _freetext(item, p, s)
+        out[item.id] = ans
+    return out

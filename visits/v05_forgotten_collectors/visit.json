@@ -1,0 +1,61 @@
+{
+  "id": "v05_forgotten_collectors",
+  "title": "Lang: \"there's nothing on the roof\"",
+  "description": "The homeowner says the roof is empty and scaffolding is no problem. The photos show solar thermal collectors, a wallbox, and a conservatory above an overgrown slope. Two required photos are missing.",
+  "photos": ["lzqd", "7y7q", "63an", "dick", "lqvh", "n1y8", "7fn4"],
+  "transcript": [
+    {"speaker": "Consultant", "start": "00:00:03", "text": "Hello Ms Lang. Solar and a heat pump, I understand?"},
+    {"speaker": "Homeowner", "start": "00:00:07", "text": "Yes, both. And I'd like the car to charge from the solar."},
+    {"speaker": "Consultant", "start": "00:00:13", "text": "Is there anything on the roof already? Any existing solar?"},
+    {"speaker": "Homeowner", "start": "00:00:17", "text": "No, there's nothing on the roof, it's empty."},
+    {"speaker": "Consultant", "start": "00:00:22", "text": "OK. You're the owner?"},
+    {"speaker": "Homeowner", "start": "00:00:24", "text": "Yes."},
+    {"speaker": "Consultant", "start": "00:00:26", "text": "Timeline?"},
+    {"speaker": "Homeowner", "start": "00:00:28", "text": "As soon as possible."},
+    {"speaker": "Consultant", "start": "00:00:31", "text": "Can we get scaffolding up on the garden side?"},
+    {"speaker": "Homeowner", "start": "00:00:35", "text": "Sure, that's no problem at all, there's plenty of room."},
+    {"speaker": "Consultant", "start": "00:00:41", "text": "And the heating today?"},
+    {"speaker": "Homeowner", "start": "00:00:43", "text": "Gas boiler with a hot water tank, both in the basement."},
+    {"speaker": "Consultant", "start": "00:00:49", "text": "Is the building listed?"},
+    {"speaker": "Homeowner", "start": "00:00:51", "text": "No."}
+  ],
+  "transcript_truth": {
+    "statements": [
+      {"item_id": "customer_wishes", "values": ["Solar and a heat pump; wants the car to charge from the solar."], "segment": 2, "quote": "I'd like the car to charge from the solar"},
+      {"item_id": "solar_on_roof", "values": ["None"], "segment": 4, "quote": "there's nothing on the roof, it's empty"},
+      {"item_id": "is_owner", "values": ["Yes"], "segment": 6, "quote": "Yes"},
+      {"item_id": "project_timeline", "values": ["ASAP"], "segment": 8, "quote": "As soon as possible"},
+      {"item_id": "scaffolding_possible", "values": ["Yes"], "segment": 10, "quote": "that's no problem at all, there's plenty of room", "confidence": 0.75},
+      {"item_id": "current_heating", "values": ["Gas"], "segment": 12, "quote": "Gas boiler with a hot water tank"},
+      {"item_id": "hot_water_supply", "values": ["Hot water tank"], "segment": 12, "quote": "Gas boiler with a hot water tank"},
+      {"item_id": "listed_building", "values": ["No"], "segment": 14, "quote": "No"}
+    ],
+    "findings": []
+  },
+  "traps": [
+    {"label": "Homeowner says the roof is empty, photos show solar thermal collectors", "item": "solar_on_roof", "status": "conflict"},
+    {"label": "Homeowner says scaffolding is easy, photo shows a conservatory on a slope", "item": "scaffolding_possible", "status": "conflict"},
+    {"label": "No photo of the planned heat pump location", "item": "photos_hp_location", "status": "missing"},
+    {"label": "No photo of the house connection box", "item": "photo_house_connection_box", "status": "missing"}
+  ],
+  "expected": {
+    "items": {
+      "project_timeline": {"value": "ASAP"},
+      "is_owner": {"value": "Yes"},
+      "listed_building": {"value": "No"},
+      "customer_wishes": {"status": "filled"},
+      "solar_on_roof": {"status": "conflict"},
+      "meter_cabinet_replacement": {"value": "No"},
+      "meter_type": {"value": "Digital"},
+      "photo_house_connection_box": {"status": "missing"},
+      "scaffolding_possible": {"status": "conflict"},
+      "current_heating": {"value": "Gas"},
+      "hot_water_supply": {"value": ["Hot water tank"]},
+      "hp_distance_neighbours": {"status": "missing"},
+      "photos_hp_location": {"status": "missing"},
+      "photo_quality_ok": {"value": "Yes"}
+    },
+    "flags": ["existing_solar_thermal", "existing_wallbox", "difficult_access", "conflict:solar_on_roof", "conflict:scaffolding_possible", "missing_photo:photos_hp_location", "missing_photo:photo_house_connection_box"],
+    "no_flags": ["asbestos_suspect", "old_meter_cabinet", "listed_building"]
+  }
+}
