@@ -123,16 +123,32 @@ def _checkbox(item: Item, photo: list[Observation], spoken: list[Observation]) -
     return ans
 
 
+def _collect(spoken: list[Observation]) -> Observation | None:
+    """A free-text field collects everything said about it, in spoken order, without repeats.
+    A voice note added after the visit therefore extends the answer instead of being dropped."""
+    clear = [o for o in spoken if o.confidence >= MIN_VOTE] or spoken
+    if not clear:
+        return None
+    texts: list[str] = []
+    for o in clear:
+        text = o.values[0].strip()
+        if not any(text.lower() in t.lower() or t.lower() in text.lower() for t in texts):
+            texts.append(text)
+    best = max(clear, key=lambda o: o.confidence)
+    return best.model_copy(update={"values": ["; ".join(texts)]}) if len(texts) > 1 else best
+
+
 def _freetext(item: Item, photo: list[Observation], spoken: list[Observation]) -> ItemAnswer:
     ans = ItemAnswer(item_id=item.id, type=item.type)
     p = max(photo, key=lambda o: o.confidence, default=None)
-    s = max(spoken, key=lambda o: o.confidence, default=None)
+    s = _collect(spoken)
     if p:
         ans.candidates.append(Candidate(source="photo", values=p.values, confidence=p.confidence))
     if s:
         ans.candidates.append(Candidate(source="transcript", values=s.values, confidence=s.confidence))
+    said = [o.evidence for o in spoken if o.confidence >= MIN_VOTE] or [o.evidence for o in spoken]
     if p and s:
-        ans.evidence = [p.evidence, s.evidence]
+        ans.evidence = [p.evidence, *said]
         pn, sn = _numbers(p.values[0]), _numbers(s.values[0])
         if pn and sn and not pn & sn:
             ans.status, ans.value, ans.confidence = "conflict", p.values[0], p.confidence
@@ -144,7 +160,7 @@ def _freetext(item: Item, photo: list[Observation], spoken: list[Observation]) -
     one = p or s
     if one is None:
         return ans
-    ans.value, ans.confidence, ans.evidence = one.values[0], one.confidence, [one.evidence]
+    ans.value, ans.confidence, ans.evidence = one.values[0], one.confidence, ([p.evidence] if p else said)
     ans.status = "filled" if one.confidence >= MIN_CONFIDENCE else "needs_human"
     return ans
 

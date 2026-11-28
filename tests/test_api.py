@@ -88,3 +88,14 @@ def test_checks_stay_green_after_a_person_resolves_a_planted_conflict(client):
     fixed = client.patch("/api/visits/v02_hot_water_conflict/items/hot_water_supply", json={"value": ["Instantaneous water heater"]}).json()
     misses = [r for r in fixed["score"]["rows"] if not r["ok"]]
     assert not misses, misses
+
+
+def test_a_new_note_reads_only_the_new_segment(client):
+    copy = client.post("/api/visits/v03_clean_visit/copy", json={}).json()
+    vid = copy["visit"]["id"]
+    before = len(copy["result"]["transcript"]["statements"])
+    noted = client.post(f"/api/visits/{vid}/notes", json={"text": "Customer wants it done as soon as possible."}).json()
+    step = next(s for s in noted["result"]["trace"] if s["name"] == "transcript")
+    assert "1 new segment(s) read" in step["detail"] and "18 segments reused" in step["detail"]
+    assert len(noted["result"]["transcript"]["statements"]) == before  # nothing lost, nothing duplicated
+    assert "9 reused" in noted["result"]["trace"][0]["detail"]

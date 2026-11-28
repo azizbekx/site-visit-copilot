@@ -68,9 +68,14 @@ def run_visit(visit: Visit, checklist: Checklist, provider: Provider, previous: 
 
     reuse_transcript = reuse and not previous.transcript.error and previous.transcript_segments == len(visit.transcript)
 
+    # segments added since the last run (a voice note): read only those and merge
+    seen = previous.transcript_segments if reuse and not previous.transcript.error else 0
+    appended = 0 < seen < len(visit.transcript)
+
     def read_transcript():
         t0 = time.perf_counter()
-        raw = provider.read_transcript(visit, checklist)
+        source = visit.model_copy(update={"transcript": visit.transcript[seen:]}) if appended else visit
+        raw = provider.read_transcript(source, checklist)
         return raw, int((time.perf_counter() - t0) * 1000)
 
     with ThreadPoolExecutor(max_workers=MAX_PARALLEL + 1) as pool:
@@ -91,8 +96,15 @@ def run_visit(visit: Visit, checklist: Checklist, provider: Provider, previous: 
             transcript = clean_transcript_reading(checklist, raw, visit.transcript)
             dropped = len(raw.statements) - len(transcript.statements)
             unverified = sum(1 for s in transcript.statements if not s.evidence.verified)
-            trace.append(Step(name="transcript", ms=ms,
-                              detail=f"{len(transcript.statements)} statements, {dropped} dropped, {unverified} quotes not found"))
+            detail = f"{len(transcript.statements)} statements, {dropped} dropped, {unverified} quotes not found"
+            if appended and not raw.error:
+                new = [s for s in transcript.statements if (s.evidence.segment or 0) > seen]
+                transcript = previous.transcript.model_copy(update={
+                    "statements": sorted(previous.transcript.statements + new, key=lambda s: s.evidence.segment or 0),
+                    "findings": previous.transcript.findings + [f for f in transcript.findings if (f.evidence.segment or 0) > seen],
+                })
+                detail = f"{len(visit.transcript) - seen} new segment(s) read, {len(new)} new statements, {seen} segments reused"
+            trace.append(Step(name="transcript", ms=ms, detail=detail))
 
     return decide(checklist, visit, photos, transcript, previous, provider.name, trace)
 

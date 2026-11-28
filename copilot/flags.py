@@ -129,7 +129,7 @@ def build_flags(
     # 1. hazards the models perceived, unless the filled checklist says otherwise:
     #    one photo of a heater under a sink does not mean the house has no hot water tank
     answered = " | ".join(
-        v.lower() for a in items.values() if a.status in ("filled", "corrected")
+        v.lower() for a in items.values() if a.status in ("filled", "corrected") and a.type in ("Radio", "Checkbox")
         for v in (a.value if isinstance(a.value, list) else [a.value]) if isinstance(v, str))
     for code, found in collect_findings(photos, transcript).items():
         if any(word in answered for word in OVERRULED_BY.get(code, ())):

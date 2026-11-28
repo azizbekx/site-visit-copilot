@@ -9,11 +9,11 @@ An installer's consultant visits a home, takes photos and talks to the homeowner
 | Part | State |
 |---|---|
 | Reonic's example checklist (76 items, 18 photo slots) | Loaded from Reonic's own format; results export keyed by Reonic's item and part ids |
-| Reonic's real transcripts (about 300 segments each) | Read by Gemini in about 30 s; every quote is checked against the transcript |
+| Reonic's provided transcripts (fictional, about 300 segments each) | Read by Gemini in about 30 s; every quote is checked against the transcript |
 | Photos and conversation read by Gemini (`gemini-3.5-flash`) | Working |
-| Voice notes with Gradium speech-to-text | Working: record or upload, check the text, add it to the visit |
+| Voice notes with Gradium speech-to-text | Working: record or upload, check the text, add it to the visit. About 5 s to transcribe and 7 s to update the checklist, because only the new segment is read |
 | Evidence per answer, conflict resolution, add photo, add note, scoreboard | Working |
-| Offline tests | 34 |
+| Offline tests | 37 |
 | ClickHouse storage, Vonage SMS, Aikido scan | Not started |
 
 ## Results
@@ -29,7 +29,9 @@ Nine complete test visits, 67 photos, 33 planted traps.
 
 The held-out rows are the honest ones: their expected answers were written before the model saw them and nothing was tuned on them afterwards. Scores move by a check or two between uncached runs.
 
-Expected answers for the real transcripts come from an independent reading of each transcript in which every answer cites a segment and a verbatim quote; the quotes are verified in code (`scripts/build_reonic_visits.py`).
+Expected answers for Reonic's transcripts were written by a second model (Claude) reading each transcript without seeing Gemini's output; every answer cites a segment and a verbatim quote. The code check in `scripts/build_reonic_visits.py` proves each quote exists, not that the answer is right, so we also read ten of the labels by hand against the surrounding conversation: all ten were correct.
+
+One scoring rule was added after the first run on transcript 1: the checklist asks some questions twice (under PV registration and under heat pump registration), and an answer in either section counts.
 
 ## How it works
 
@@ -56,16 +58,16 @@ photos + transcript (+ voice notes) + checklist
 - **Models perceive, Python decides.** The hazard catalogue in `copilot/flags.py` feeds both the prompt and the rules, so they cannot drift apart.
 - **People change their minds.** Statements are kept in spoken order and the last clear one wins: "as soon as possible" early in the visit, "not before next year" after the price talk.
 - **Corrections are locked.** A field a person sets is never overwritten by a re-run or a new photo.
-- **Adding a photo is incremental.** Only the new photo is read; the rest is reused.
+- **Adding a photo or a note is incremental.** Only the new photo or the new segment is read; the rest is reused.
 - **Any checklist.** `copilot/reonic.py` converts Reonic's format into the internal model: every upload slot becomes its own field, and models are shown short readable names instead of UUIDs. `data/reonic_overlay.json` adds what a checklist does not say about itself: recognition hints, which questions a photo can answer, and which answers raise a planner flag.
 
 ## Test visits
 
 | Visit | Checklist | What it tests |
 |---|---|---|
-| Becker | Reonic | Real transcript 1. Homeowner guesses the tile type wrong and is corrected; timing changes mid-conversation; old meter cabinet; boiler nameplate never photographed |
-| Fischer | Reonic | Real transcript 2, four speakers. Couple disagree about existing PV; a guessed distance is corrected by a measurement; a voice from a video must not be taken for the customer |
-| Hoffmann (held-out) | Reonic | Real transcript 3. Outdoor unit 3.60 m from the neighbour; solar thermal on the roof |
+| Becker | Reonic | Transcript 1. Homeowner guesses the tile type wrong and is corrected; timing changes mid-conversation; old meter cabinet; boiler nameplate never photographed |
+| Fischer | Reonic | Transcript 2, four speakers. Couple disagree about existing PV; a guessed distance is corrected by a measurement; a voice from a video must not be taken for the customer |
+| Hoffmann (held-out) | Reonic | Transcript 3. Outdoor unit 3.60 m from the neighbour; solar thermal on the roof |
 | Brandt, Keller, Aydin, Vogel, Lang | own | Asbestos roof, misremembered hot water and fuse, unusable photos, listed building, a clean control visit with no false alarms |
 | Novak (held-out) | own | Existing PV, tree shading, old meter board |
 
@@ -133,7 +135,7 @@ tests/           offline tests
 
 - Nine visits is a small test set and the photos are AI-generated.
 - Conditional blocks and items (`conditionalAction`) are parsed but not yet evaluated; the example checklist has none.
-- A real transcript takes about 30 seconds to read the first time; results are cached afterwards.
+- A 300-segment transcript takes about 30 seconds to read the first time; results are cached afterwards.
 - No login yet; do not deploy it publicly with real customer data.
 
 ## Tools used

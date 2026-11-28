@@ -198,3 +198,23 @@ def test_one_photo_of_a_small_heater_does_not_overrule_a_confirmed_tank():
     assert "no_hot_water_tank" not in {f.code for f in build_flags(CHECKLIST, items, [heater, tank], TranscriptReading())}
     alone = reconcile(CHECKLIST, [heater], TranscriptReading())
     assert "no_hot_water_tank" in {f.code for f in build_flags(CHECKLIST, alone, [heater], TranscriptReading())}
+
+
+@needs_reonic
+def test_free_text_cannot_overrule_a_hazard():
+    from copilot.flags import build_flags
+    from copilot.models import Finding
+    c = cl.load("reonic")
+    heater = photo("P01", "hot_water_supply", "Instantaneous water heater")
+    heater.findings = [Finding(code="no_hot_water_tank", confidence=0.9, evidence=Evidence(type="photo", photo_id="P01"))]
+    note = TranscriptReading(statements=[said("more_information_about_the_hot_water", "There is no hot water tank in the house.")])
+    items = reconcile(c, [heater], note)
+    assert "no_hot_water_tank" in {f.code for f in build_flags(c, items, [heater], note)}
+
+
+def test_free_text_collects_what_was_said_in_order_without_repeats():
+    out = reconcile(CHECKLIST, [], TranscriptReading(statements=[
+        said("customer_wishes", "Solar and a battery", segment=2), said("customer_wishes", "solar and a battery", segment=5),
+        said("customer_wishes", "Also a wallbox in the garage", segment=19)]))
+    a = out["customer_wishes"]
+    assert a.value == "Solar and a battery; Also a wallbox in the garage" and [e.segment for e in a.evidence] == [2, 5, 19]
