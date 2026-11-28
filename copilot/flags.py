@@ -15,72 +15,84 @@ FINDINGS: dict[str, dict] = {
         "level": "high",
         "text": "Possible asbestos: corrugated fibre cement roof",
         "advice": "Do not drill into or walk on it. Arrange a material test before planning modules on this surface.",
+        "impact": "€1,500–€4,000 lab test / abatement risk",
         "look_for": "A roof of grey, weathered corrugated (wavy) fibre cement sheets, often with moss or lichen. Not clay or concrete tiles.",
     },
     "old_meter_cabinet": {
         "level": "high",
         "text": "Outdated meter cabinet: replacement likely needed",
         "advice": "Plan and price a new meter cabinet before PV or a heat pump can be connected.",
+        "impact": "€2,500–€4,500 unplanned cabinet swap",
         "look_for": "A meter mounted on a wooden or dark board, round screw-in (porcelain) fuses, or no free space for another meter.",
     },
     "main_fuse_not_visible": {
         "level": "low",
         "text": "Main fuse rating not documented",
         "advice": "The rating decides whether a heat pump plus wallbox can be connected. Note it or photograph the fuses if the cover can be opened.",
+        "impact": "Load capacity check needed",
         "look_for": "A house connection box whose cover is closed, or fuses whose rating cannot be read.",
     },
     "no_hot_water_tank": {
         "level": "medium",
         "text": "No hot water tank on site",
         "advice": "A heat pump will usually need a new hot water tank and floor space for it.",
+        "impact": "€1,200–€2,000 new cylinder + space",
         "look_for": "A combi boiler with no cylinder next to it, or a small instantaneous water heater at a tap.",
     },
     "existing_pv": {
         "level": "medium",
         "text": "Existing PV system on the roof",
         "advice": "Check its age, inverter and feed-in contract; plan the new system around it.",
+        "impact": "Inverter & feed-in coordination",
         "look_for": "Dark blue or black photovoltaic modules with a visible cell grid already on the roof.",
     },
     "existing_solar_thermal": {
         "level": "medium",
         "text": "Existing solar thermal collectors on the roof",
         "advice": "They take roof area and are tied into the hot water system; decide whether to keep or remove them.",
+        "impact": "€800–€1,500 removal or layout change",
         "look_for": "One to three large flat glazed collectors with pipes at the edge and no cell grid.",
     },
     "existing_wallbox": {
         "level": "low",
         "text": "Existing wallbox",
         "advice": "Include its load when checking the main fuse and the meter cabinet.",
+        "impact": "Grid load calculation impact",
         "look_for": "A wall-mounted car charger with a charging cable.",
     },
     "roof_damage": {
         "level": "medium",
         "text": "Damaged roof tiles",
         "advice": "Have the roof repaired before modules are mounted.",
+        "impact": "€500–€1,500 roof repair before install",
         "look_for": "Cracked, broken, slipped or missing tiles.",
     },
     "shading": {
         "level": "low",
         "text": "Roof is shaded",
         "advice": "Run a shading analysis; consider optimisers or a different roof surface.",
+        "impact": "Yield loss / optimiser sizing",
         "look_for": "A large tree or neighbouring building that clearly shades the roof surface.",
     },
     "hp_close_to_neighbours": {
         "level": "medium",
         "text": "Heat pump location is very close to a neighbouring building",
         "advice": "Check the noise limits at the boundary; consider another location or a quieter unit.",
+        "impact": "TA Lärm noise compliance risk",
         "look_for": "The proposed outdoor unit location is less than about 5 m from the wall of a neighbouring BUILDING, for example a narrow passage between two houses. A fence or hedge nearby does not count.",
     },
     "difficult_access": {
         "level": "medium",
         "text": "Access looks difficult",
         "advice": "Clarify how scaffolding and the heat pump units get in before quoting.",
+        "impact": "€600–€1,800 special scaffolding / crane",
         "look_for": "A conservatory, steep overgrown slope, very narrow passage or a badly cluttered boiler room that would block scaffolding or carrying a unit in.",
     },
     "listed_building": {
         "level": "high",
         "text": "Listed building",
         "advice": "PV on a listed building needs a heritage permit; clarify with the authority before planning.",
+        "impact": "4–8 week heritage permit required",
         "look_for": "The homeowner says the building is listed or under heritage protection, or the building is plainly historic half-timbered.",
     },
 }
@@ -124,7 +136,7 @@ def build_flags(
         spec = FINDINGS[code]
         seen.add(code)
         flags.append(Flag(code=code, level=spec["level"], text=spec["text"], advice=spec["advice"],
-                          item_id=item_id, evidence=list(evidence)))
+                          impact=spec.get("impact"), item_id=item_id, evidence=list(evidence)))
 
     # 1. hazards the models perceived, unless the filled checklist says otherwise:
     #    one photo of a heater under a sink does not mean the house has no hot water tank
@@ -151,12 +163,14 @@ def build_flags(
             continue
         if ans.status == "conflict":
             flags.append(Flag(code=f"conflict:{item.id}", level="high", item_id=item.id,
-                              text=f"Sources disagree: {item.label}", advice=ans.note, evidence=ans.evidence))
+                              text=f"Sources disagree: {item.label}", advice=ans.note,
+                              impact="Verify before quoting", evidence=ans.evidence))
         elif ans.status == "missing" and item.required:
             if item.type == "Image":
                 flags.append(Flag(code=f"missing_photo:{item.id}", level="medium", item_id=item.id,
                                   text=f"Missing photo: {item.label}",
-                                  advice="Ask the consultant or the homeowner for this photo."))
+                                  advice="Ask the consultant or the homeowner for this photo.",
+                                  impact="Avoid €250–€400 second visit"))
             else:
                 flags.append(Flag(code=f"missing_info:{item.id}", level="medium", item_id=item.id,
                                   text=f"Missing information: {item.label}",
@@ -182,7 +196,9 @@ def build_flags(
             issues = ", ".join(reading.quality.issues) or "unusable"
             flags.append(Flag(code=f"poor_photo:{reading.photo_id}", level="low",
                               text=f"Retake photo {reading.photo_id}: {issues}",
-                              evidence=[Evidence(type="photo", photo_id=reading.photo_id, note=issues)]))
+                              impact="Retake before leaving site",
+                              evidence=[Evidence(type="photo", photo_id=reading.photo_id, note=issues,
+                                                 box_2d=reading.quality.box_2d)]))
 
     flags.sort(key=lambda f: LEVEL_ORDER[f.level])
     return flags

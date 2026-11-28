@@ -38,8 +38,35 @@ def _join(*parts: str | None) -> str | None:
     return " ".join(p.rstrip(".") + "." for p in parts if p) or None
 
 
-def from_reonic(raw: dict) -> Checklist:
+NON_VISUAL_KEYWORDS = (
+    "date of birth", "birthday", "email", "phone", "telephone", "iban", "bank", "contract",
+    "offer", "competing", "when should", "timeline", "ownership", "owner", "listed", "heritage",
+    "wishes", "smart energy", "tariff", "subsidy", "grant", "funding", "desired", "budget",
+    "registration", "14a", "enwg", "grid fee", "apply for", "signature", "customer",
+)
+VISUAL_KEYWORDS = (
+    "roof", "tile", "meter", "cabinet", "fuse", "scaffold", "boiler", "heating", "hot water",
+    "tank", "cylinder", "solar", "pv", "panel", "wallbox", "charger", "heat pump", "outdoor",
+    "indoor", "distance", "neighbour", "neighbor", "facade", "building", "property type",
+    "chimney", "skylight", "dormer", "shading", "tree", "access", "passage", "pipe", "asbestos",
+    "cable", "connection box", "damage", "pitch", "slope", "wall", "basement", "cellar",
+)
+
+
+def _infer_photo_eligible(title: str, segment: str, options: list[str]) -> bool:
+    """Zero-shot heuristic for arbitrary uploaded Reonic checklists that have no UUID overlay entry."""
+    text = f"{title} {segment} {' '.join(options)}".lower()
+    if any(k in text for k in NON_VISUAL_KEYWORDS):
+        return False
+    if any(k in text for k in VISUAL_KEYWORDS):
+        return True
+    return False
+
+
+def from_reonic(raw: dict, name: str = "reonic") -> Checklist:
     overlay = json.loads(OVERLAY_PATH.read_text()) if OVERLAY_PATH.exists() else {}
+    known_ids = set(overlay.keys())
+    is_custom = name != "reonic"
     used: set[str] = set()
 
     def alias(title: str, segment: str, wanted: str | None = None) -> str:
@@ -74,21 +101,37 @@ def from_reonic(raw: dict) -> Checklist:
                         ))
                 else:
                     parts = it.get("parts", [])
+                    options = [p["text"] for p in parts]
                     required = it.get("required", False) if kind != "Checkbox" else any(p.get("required") for p in parts)
+                    if it["id"] in known_ids:
+                        photo_eligible = extra.get("photo", False)
+                    elif is_custom:
+                        photo_eligible = _infer_photo_eligible(title, seg["name"], options)
+                    else:
+                        photo_eligible = False
                     items.append(Item(
                         id=alias(title, seg["name"], extra.get("alias")), type=kind, label=title,
-                        options=[p["text"] for p in parts], option_ids={p["text"]: p["id"] for p in parts},
+                        options=options, option_ids={p["text"]: p["id"] for p in parts},
                         required=required, description=_plain(it.get("description")),
                         hint=extra.get("hint"), flags_when=extra.get("flags_when", {}),
-                        computed=extra.get("computed"), photo=extra.get("photo", False), **common,
+                        computed=extra.get("computed"), photo=photo_eligible, **common,
                     ))
-            segments.append(Segment(id=f"b{b_idx}s{s_idx}", title=seg["name"], items=items))
-        blocks.append(Block(id=f"b{b_idx}", title=b["name"], segments=segments))
+            segments.append(Segment(
+                id=f"b{b_idx}s{s_idx}", title=seg["name"], items=items,
+                color=seg.get("textColor"), bg_color=seg.get("backgroundColor"),
+                condition=seg.get("conditionalAction"),
+            ))
+        blocks.append(Block(
+            id=f"b{b_idx}", title=b["name"], segments=segments,
+            color=b.get("textColor"), bg_color=b.get("backgroundColor"),
+            condition=b.get("conditionalAction"),
+        ))
 
     return Checklist(
-        id=f"reonic_{raw.get('type', 'checklist')}", name="reonic",
+        id=f"{name}_{raw.get('type', 'checklist')}", name=name,
         title=raw.get("name") or "Reonic example checklist",
-        source_note="Loaded from Reonic's checklist format; hints and flag rules come from data/reonic_overlay.json.",
+        source_note="Loaded from Reonic's checklist format; hints and flag rules come from data/reonic_overlay.json."
+        if not is_custom else "Loaded zero-shot from an uploaded Reonic checklist JSON.",
         blocks=blocks,
     )
 

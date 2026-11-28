@@ -19,7 +19,7 @@ from ..checklist import ROOT, Checklist
 from ..flags import FINDINGS
 from ..models import Evidence, Finding, Observation, Photo, PhotoReading, Quality, TranscriptReading, Visit
 
-PROMPT_VERSION = "v6"
+PROMPT_VERSION = "v7"
 CACHE_DIR = ROOT / "runs" / "cache"
 MAX_SIDE = 1536
 # tried in order when GEMINI_MODEL is not set; `python -m scripts.smoke` lists what a key can use
@@ -44,7 +44,11 @@ PHOTO_SCHEMA = {
         "slots": {"type": "array", "items": {"type": "string"}},
         "quality": {
             "type": "object",
-            "properties": {"usable": {"type": "boolean"}, "issues": {"type": "array", "items": {"type": "string"}}},
+            "properties": {
+                "usable": {"type": "boolean"},
+                "issues": {"type": "array", "items": {"type": "string"}},
+                "box_2d": {"type": "array", "items": {"type": "integer"}},
+            },
             "required": ["usable", "issues"],
         },
         "observations": {
@@ -56,6 +60,7 @@ PHOTO_SCHEMA = {
                     "values": {"type": "array", "items": {"type": "string"}},
                     "confidence": {"type": "number"},
                     "visible_evidence": {"type": "string"},
+                    "box_2d": {"type": "array", "items": {"type": "integer"}},
                 },
                 "required": ["item_id", "values", "confidence", "visible_evidence"],
             },
@@ -64,7 +69,12 @@ PHOTO_SCHEMA = {
             "type": "array",
             "items": {
                 "type": "object",
-                "properties": {"code": {"type": "string"}, "confidence": {"type": "number"}, "detail": {"type": "string"}},
+                "properties": {
+                    "code": {"type": "string"},
+                    "confidence": {"type": "number"},
+                    "detail": {"type": "string"},
+                    "box_2d": {"type": "array", "items": {"type": "integer"}},
+                },
                 "required": ["code", "confidence", "detail"],
             },
         },
@@ -151,14 +161,16 @@ serves both equally well. Use an empty list if it fits none. Do not add a slot j
 QUALITY. usable=false only if the main subject cannot be judged: blurred, a finger or object over the lens,
 glare or reflection hiding the subject, or too dark. For a close-up of a single meter display, a washed-out display that cannot
 be read makes the photo unusable. List each issue in a few words. A boot or tool at the edge is not a reason.
+If usable=false, also include box_2d: [ymin, xmin, ymax, xmax] scaled 0 to 1000 around the glare, finger, or unreadable region.
 
 QUESTIONS. Answer a question only when THIS photo shows clear visual evidence for it, and only about the photo's main subject.
 Ignore objects that merely appear in the background or at the edge. Most photos answer none, one or two.
 Use option texts exactly as written. confidence is 0 to 1. visible_evidence says what in the photo supports the answer.
+Include box_2d: [ymin, xmin, ymax, xmax] (0 to 1000) tightly around the exact visual evidence supporting each observation.
 For short-text questions give only what can be read in the photo (for example a printed fuse rating).
 {_questions(checklist, for_photo=True)}
 
-HAZARDS. Report a code only if the photo clearly shows it.
+HAZARDS. Report a code only if the photo clearly shows it, with box_2d: [ymin, xmin, ymax, xmax] (0 to 1000) tightly around the hazard (e.g. screw-in fuses, corrugated asbestos sheets, damaged tiles, solar thermal collectors).
 {_hazards()}"""
 
 
@@ -282,10 +294,12 @@ class GeminiProvider:
             quality=Quality(**raw.get("quality", {})),
             observations=[
                 Observation(item_id=o["item_id"], values=o.get("values", []), confidence=o.get("confidence", 0.5),
-                            evidence=Evidence(type="photo", photo_id=photo.id, note=o.get("visible_evidence")))
+                            evidence=Evidence(type="photo", photo_id=photo.id, note=o.get("visible_evidence"),
+                                              box_2d=o.get("box_2d")))
                 for o in raw.get("observations", [])
             ],
-            findings=[Finding(code=f["code"], confidence=f.get("confidence", 0.5), detail=f.get("detail", ""))
+            findings=[Finding(code=f["code"], confidence=f.get("confidence", 0.5), detail=f.get("detail", ""),
+                              box_2d=f.get("box_2d"))
                       for f in raw.get("findings", [])],
         )
 

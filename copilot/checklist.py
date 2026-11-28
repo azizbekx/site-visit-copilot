@@ -48,18 +48,24 @@ class Segment(BaseModel):
     id: str
     title: str
     items: list[Item]
+    color: str | None = None
+    bg_color: str | None = None
+    condition: dict | None = None
 
 
 class Block(BaseModel):
     id: str
     title: str
     segments: list[Segment]
+    color: str | None = None
+    bg_color: str | None = None
+    condition: dict | None = None
 
 
 class Checklist(BaseModel):
     id: str
     title: str
-    name: str = "own"  # registry name: "own" or "reonic"
+    name: str = "own"  # registry name: "own", "reonic", or custom_*
     source_note: str | None = None
     blocks: list[Block]
 
@@ -80,14 +86,28 @@ class Checklist(BaseModel):
         return ""
 
     def fingerprint(self) -> str:
-        return hashlib.sha256(self.model_dump_json().encode()).hexdigest()[:12]
+        # exclude display-only styling & block/segment conditions when absent so cached runs remain valid
+        payload = self.model_dump()
+        for b in payload["blocks"]:
+            b.pop("color", None)
+            b.pop("bg_color", None)
+            if b.get("condition") is None:
+                b.pop("condition", None)
+            for s in b["segments"]:
+                s.pop("color", None)
+                s.pop("bg_color", None)
+                if s.get("condition") is None:
+                    s.pop("condition", None)
+        return hashlib.sha256(json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()[:12]
 
 
 REONIC_PATH = ROOT / "reonic-challenge" / "provided" / "checklist.example.en.json"
+CUSTOM_DIR = ROOT / "uploads" / "checklists"
 
 
 def available() -> list[str]:
-    return (["reonic"] if REONIC_PATH.exists() else []) + ["own"]
+    custom = sorted(p.stem for p in CUSTOM_DIR.glob("*.json")) if CUSTOM_DIR.exists() else []
+    return (["reonic"] if REONIC_PATH.exists() else []) + ["own"] + custom
 
 
 def default_name() -> str:
@@ -95,15 +115,7 @@ def default_name() -> str:
     return available()[0]
 
 
-@lru_cache
-def load(name: str = "own") -> Checklist:
-    if name == "reonic":
-        from .reonic import from_reonic
-        cl = from_reonic(json.loads(REONIC_PATH.read_text()))
-    elif name == "own":
-        cl = Checklist.model_validate(json.loads(DEFAULT_PATH.read_text()))
-    else:
-        raise ValueError(f"unknown checklist: {name}")
+def _validate_checklist(cl: Checklist) -> Checklist:
     ids = [i.id for i in cl.items()]
     dupes = {i for i in ids if ids.count(i) > 1}
     if dupes:
@@ -115,3 +127,35 @@ def load(name: str = "own") -> Checklist:
         if bad:
             raise ValueError(f"{it.id}: flags_when names unknown options {sorted(bad)}")
     return cl
+
+
+def save_custom(raw: dict) -> Checklist:
+    """Validate and persist any uploaded Reonic-format checklist JSON so visits can run against it."""
+    import re
+    import uuid
+    from .reonic import from_reonic
+
+    if not isinstance(raw, dict) or not isinstance(raw.get("blocks"), list) or not raw["blocks"]:
+        raise ValueError("Expected a Reonic checklist JSON object with a non-empty 'blocks' array.")
+    slug = re.sub(r"[^a-z0-9]+", "_", (raw.get("name") or raw.get("type") or "custom").lower()).strip("_")[:24] or "custom"
+    name = f"custom_{slug}_{uuid.uuid4().hex[:4]}"
+    cl = _validate_checklist(from_reonic(raw, name=name))
+    CUSTOM_DIR.mkdir(parents=True, exist_ok=True)
+    (CUSTOM_DIR / f"{name}.json").write_text(json.dumps(raw, indent=2))
+    load.cache_clear()
+    return cl
+
+
+@lru_cache
+def load(name: str = "own") -> Checklist:
+    if name == "reonic":
+        from .reonic import from_reonic
+        cl = from_reonic(json.loads(REONIC_PATH.read_text()))
+    elif name == "own":
+        cl = Checklist.model_validate(json.loads(DEFAULT_PATH.read_text()))
+    elif (CUSTOM_DIR / f"{name}.json").exists():
+        from .reonic import from_reonic
+        cl = from_reonic(json.loads((CUSTOM_DIR / f"{name}.json").read_text()), name=name)
+    else:
+        raise ValueError(f"unknown checklist: {name}")
+    return _validate_checklist(cl)

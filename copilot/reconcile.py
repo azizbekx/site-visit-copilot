@@ -188,7 +188,7 @@ def _computed(item: Item, photos: list[PhotoReading]) -> ItemAnswer:
         bad = [r for r in photos if not r.quality.usable]
         ans.status, ans.confidence = "filled", 1.0
         ans.value = "No" if bad else "Yes"
-        ans.evidence = [Evidence(type="rule", photo_id=r.photo_id, note=", ".join(r.quality.issues)) for r in bad] or [
+        ans.evidence = [Evidence(type="rule", photo_id=r.photo_id, note=", ".join(r.quality.issues), box_2d=r.quality.box_2d) for r in bad] or [
             Evidence(type="rule", note=f"All {len(photos)} photos passed the quality check.")]
         ans.note = f"{len(bad)} of {len(photos)} photos failed the quality check." if bad else None
     return ans
@@ -214,7 +214,7 @@ def _quality_checklist(item: Item, photos: list[PhotoReading]) -> ItemAnswer:
             continue
         bad = [r for r in photos if any(w in issue.lower() for issue in r.quality.issues for w in words)]
         if bad:
-            ans.evidence += [Evidence(type="rule", photo_id=r.photo_id, note=", ".join(r.quality.issues)) for r in bad]
+            ans.evidence += [Evidence(type="rule", photo_id=r.photo_id, note=", ".join(r.quality.issues), box_2d=r.quality.box_2d) for r in bad]
         else:
             ans.value.append(option)
     ans.status, ans.confidence = "filled", 1.0
@@ -223,6 +223,41 @@ def _quality_checklist(item: Item, photos: list[PhotoReading]) -> ItemAnswer:
     if open_points:
         ans.note = "Not checked automatically: " + "; ".join(open_points) + "."
     return ans
+
+
+def _is_visible(cond: dict | None, checklist: Checklist, out: dict[str, ItemAnswer]) -> bool:
+    """Evaluate Reonic's conditionalAction (show/hide based on whether a referenced part is filled)."""
+    if not cond:
+        return True
+    action = cond.get("action")
+    spec = cond.get("condition") or {}
+    if action not in ("show", "hide") or spec.get("type") != "partFilled":
+        return True
+    target_item_id = spec.get("itemId")
+    target_part_id = spec.get("partId")
+    want_filled = bool(spec.get("filled", True))
+
+    # find the referenced item(s) by Reonic source_id or internal id
+    is_filled = False
+    for it in checklist.items():
+        if it.source_id != target_item_id and it.id != target_item_id:
+            continue
+        ans = out.get(it.id)
+        if not ans or ans.status == "skipped":
+            continue
+        if it.type == "Image" and it.source_part_id == target_part_id:
+            is_filled = bool(ans.value)
+            break
+        if it.type == "Radio":
+            chosen = ans.value if isinstance(ans.value, str) else None
+            is_filled = bool(chosen and it.option_ids.get(chosen) == target_part_id)
+            break
+        if it.type == "Checkbox":
+            chosen = ans.value if isinstance(ans.value, list) else []
+            is_filled = any(it.option_ids.get(v) == target_part_id for v in chosen)
+            break
+    holds = is_filled == want_filled
+    return holds if action == "show" else not holds
 
 
 def reconcile(
@@ -243,29 +278,37 @@ def reconcile(
         spoken_obs.setdefault(o.item_id, []).append(o)
 
     out: dict[str, ItemAnswer] = {}
-    for item in checklist.items():
-        if item.type in ("Title", "Description"):
-            continue
-        old = previous.get(item.id)
-        if old and old.locked:
-            out[item.id] = old  # a human decided; never overwrite
-            continue
-        p, s = photo_obs.get(item.id, []), spoken_obs.get(item.id, [])
-        if item.type == "Signature":
-            ans = ItemAnswer(item_id=item.id, type=item.type, status="skipped", note="A human signs.")
-        elif item.computed == "photo_quality_checklist":
-            ans = _quality_checklist(item, photos)
-        elif item.computed:
-            ans = _computed(item, photos)
-        elif item.type == "Image":
-            ans = _image(item, photos)
-        elif item.type == "Radio":
-            ans = _radio(item, p, s)
-        elif item.type == "Checkbox":
-            ans = _checkbox(item, p, s)
-        else:
-            ans = _freetext(item, p, s)
-        out[item.id] = ans
+    for block in checklist.blocks:
+        block_visible = _is_visible(block.condition, checklist, out)
+        for seg in block.segments:
+            seg_visible = block_visible and _is_visible(seg.condition, checklist, out)
+            for item in seg.items:
+                if item.type in ("Title", "Description"):
+                    continue
+                if not (seg_visible and _is_visible(item.condition, checklist, out)):
+                    out[item.id] = ItemAnswer(item_id=item.id, type=item.type, status="skipped",
+                                              note="Hidden by checklist condition.")
+                    continue
+                old = previous.get(item.id)
+                if old and old.locked:
+                    out[item.id] = old  # a human decided; never overwrite
+                    continue
+                p, s = photo_obs.get(item.id, []), spoken_obs.get(item.id, [])
+                if item.type == "Signature":
+                    ans = ItemAnswer(item_id=item.id, type=item.type, status="skipped", note="A human signs.")
+                elif item.computed == "photo_quality_checklist":
+                    ans = _quality_checklist(item, photos)
+                elif item.computed:
+                    ans = _computed(item, photos)
+                elif item.type == "Image":
+                    ans = _image(item, photos)
+                elif item.type == "Radio":
+                    ans = _radio(item, p, s)
+                elif item.type == "Checkbox":
+                    ans = _checkbox(item, p, s)
+                else:
+                    ans = _freetext(item, p, s)
+                out[item.id] = ans
     _offer_twins(checklist, out)
     return out
 

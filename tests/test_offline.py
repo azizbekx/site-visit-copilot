@@ -218,3 +218,65 @@ def test_free_text_collects_what_was_said_in_order_without_repeats():
         said("customer_wishes", "Also a wallbox in the garage", segment=19)]))
     a = out["customer_wishes"]
     assert a.value == "Solar and a battery; Also a wallbox in the garage" and [e.segment for e in a.evidence] == [2, 5, 19]
+
+
+def test_bounding_boxes_are_validated_and_propagated_to_flags():
+    from copilot.flags import build_flags
+    from copilot.models import Finding
+    r = PhotoReading(
+        photo_id="P01",
+        observations=[Observation(
+            item_id="meter_cabinet_replacement", values=["Yes"], confidence=0.95,
+            evidence=Evidence(type="photo", photo_id="P01", note="screw-in fuses", box_2d=[120, 200, 680, 750]),
+        )],
+        findings=[
+            Finding(code="old_meter_cabinet", confidence=0.95, detail="wooden board", box_2d=[100, 150, 700, 800]),
+            Finding(code="asbestos_suspect", confidence=0.9, detail="bad box", box_2d=[900, 100, 100, 200]),  # invalid
+        ],
+    )
+    clean = clean_photo_reading(CHECKLIST, r)
+    assert clean.observations[0].evidence.box_2d == [120, 200, 680, 750]
+    assert clean.findings[0].box_2d == [100, 150, 700, 800]
+    assert clean.findings[1].box_2d is None  # invalid inverted box stripped cleanly
+    items = reconcile(CHECKLIST, [clean], TranscriptReading())
+    flags = {f.code: f for f in build_flags(CHECKLIST, items, [clean], TranscriptReading())}
+    assert flags["old_meter_cabinet"].evidence[0].box_2d == [100, 150, 700, 800]
+    assert flags["old_meter_cabinet"].impact is not None
+
+
+def test_conditional_action_hides_and_shows_items_dynamically():
+    from copilot.reonic import from_reonic
+    raw = {
+        "name": "Conditional Heat Pump Check",
+        "type": "h360Offer",
+        "blocks": [{
+            "name": "Heat Pump", "textColor": "#ffffff", "backgroundColor": "#1E4FD8",
+            "segments": [{
+                "name": "Basics", "textColor": "#0F172A", "backgroundColor": "#EFF4FF",
+                "items": [
+                    {
+                        "id": "q-has-hp", "type": "Radio", "title": "Heat pump planned?", "description": "",
+                        "required": True, "isDropdown": False,
+                        "parts": [{"id": "p-yes", "text": "Yes"}, {"id": "p-no", "text": "No"}],
+                    },
+                    {
+                        "id": "q-distance", "type": "Radio", "title": "Distance to neighbouring building", "description": "",
+                        "required": True, "isDropdown": False,
+                        "conditionalAction": {"action": "show", "condition": {"type": "partFilled", "filled": True, "itemId": "q-has-hp", "partId": "p-yes"}},
+                        "parts": [{"id": "p-close", "text": "< 5 m"}, {"id": "p-far", "text": "> 10 m"}],
+                    },
+                ],
+            }],
+        }],
+    }
+    c = from_reonic(raw, name="custom_cond")
+    # zero-shot custom checklist infers visual eligibility for distance to neighbouring building
+    assert c.item("distance_to_neighbouring_building").photo is True
+
+    # when No is selected, dependent item is hidden (skipped)
+    when_no = reconcile(c, [], TranscriptReading(statements=[said("heat_pump_planned", "No")]))
+    assert when_no["distance_to_neighbouring_building"].status == "skipped"
+
+    # when Yes is selected, dependent item becomes active (missing until answered)
+    when_yes = reconcile(c, [], TranscriptReading(statements=[said("heat_pump_planned", "Yes")]))
+    assert when_yes["distance_to_neighbouring_building"].status == "missing"

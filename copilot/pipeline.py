@@ -10,8 +10,9 @@
 from __future__ import annotations
 
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
+from typing import Callable
 
 from .checklist import Checklist
 from .flags import build_flags
@@ -56,11 +57,16 @@ def decide(checklist: Checklist, visit: Visit, photos: list[PhotoReading], trans
 
 
 def run_visit(visit: Visit, checklist: Checklist, provider: Provider, previous: VisitResult | None = None,
-              reuse: bool = True) -> VisitResult:
+              reuse: bool = True, on_event: Callable[[dict], None] | None = None) -> VisitResult:
     """Run the whole pipeline. Human-locked fields in `previous` are always kept.
 
     With reuse=True, photos and transcript already read by the same provider are not read again.
+    If `on_event` is given, emits structured progress events as each photo and step completes.
     """
+    def emit(event: dict) -> None:
+        if on_event:
+            on_event(event)
+
     trace: list[Step] = []
     reuse = reuse and previous is not None and previous.provider == provider.name
     known = {r.photo_id: r for r in previous.photos} if reuse else {}
@@ -72,25 +78,47 @@ def run_visit(visit: Visit, checklist: Checklist, provider: Provider, previous: 
     seen = previous.transcript_segments if reuse and not previous.transcript.error else 0
     appended = 0 < seen < len(visit.transcript)
 
+    emit({
+        "type": "start",
+        "total_photos": len(visit.photos),
+        "todo_photos": len(todo),
+        "segments": len(visit.transcript),
+        "provider": provider.name,
+    })
+    for p in visit.photos:
+        if p.id in known and not known[p.id].error:
+            emit({"type": "photo", "reused": True, "photo": known[p.id].model_dump()})
+
     def read_transcript():
         t0 = time.perf_counter()
         source = visit.model_copy(update={"transcript": visit.transcript[seen:]}) if appended else visit
         raw = provider.read_transcript(source, checklist)
         return raw, int((time.perf_counter() - t0) * 1000)
 
+    def read_one_photo(p):
+        t0 = time.perf_counter()
+        cleaned = clean_photo_reading(checklist, provider.read_photo(p, checklist, visit))
+        return cleaned, int((time.perf_counter() - t0) * 1000)
+
     with ThreadPoolExecutor(max_workers=MAX_PARALLEL + 1) as pool:
         # the transcript is read while the photos are being read; neither sees the other
         pending = None if reuse_transcript else pool.submit(read_transcript)
         with _Timer(trace, "photos") as t:
-            fresh = list(pool.map(lambda p: provider.read_photo(p, checklist, visit), todo))
-            fresh = [clean_photo_reading(checklist, r) for r in fresh]
-            by_id = {**known, **{r.photo_id: r for r in fresh}}
+            futures = {pool.submit(read_one_photo, p): p for p in todo}
+            fresh_map: dict[str, PhotoReading] = {}
+            for fut in as_completed(futures):
+                cleaned, ms = fut.result()
+                fresh_map[cleaned.photo_id] = cleaned
+                emit({"type": "photo", "reused": False, "ms": ms, "photo": cleaned.model_dump()})
+            fresh = [fresh_map[p.id] for p in todo]
+            by_id = {**known, **fresh_map}
             photos = [by_id[p.id] for p in visit.photos]
             failed = sum(1 for r in fresh if r.error)
             t.detail = f"{len(fresh)} read, {len(photos) - len(fresh)} reused" + (f", {failed} failed" if failed else "")
         if pending is None:
             transcript = previous.transcript
             trace.append(Step(name="transcript", ms=0, detail="reused"))
+            emit({"type": "transcript", "reused": True, "statements": len(transcript.statements), "ms": 0})
         else:
             raw, ms = pending.result()
             transcript = clean_transcript_reading(checklist, raw, visit.transcript)
@@ -105,8 +133,14 @@ def run_visit(visit: Visit, checklist: Checklist, provider: Provider, previous: 
                 })
                 detail = f"{len(visit.transcript) - seen} new segment(s) read, {len(new)} new statements, {seen} segments reused"
             trace.append(Step(name="transcript", ms=ms, detail=detail))
+            emit({"type": "transcript", "reused": False, "statements": len(transcript.statements),
+                  "findings": len(transcript.findings), "ms": ms, "detail": detail})
 
-    return decide(checklist, visit, photos, transcript, previous, provider.name, trace)
+    result = decide(checklist, visit, photos, transcript, previous, provider.name, trace)
+    emit({"type": "reconcile", "flags": len(result.flags),
+          "conflicts": sum(1 for a in result.items.values() if a.status == "conflict"),
+          "filled": sum(1 for a in result.items.values() if a.status in ("filled", "corrected"))})
+    return result
 
 
 def _perception(result: VisitResult) -> list[Step]:

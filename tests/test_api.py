@@ -110,3 +110,56 @@ def test_limits_and_security_headers(client):
 
     vid = client.post("/api/visits", data={"title": "limits", "transcript": "Customer: hello"}).json()["visit"]["id"]
     assert client.post(f"/api/visits/{vid}/notes", json={"text": "x" * (api.MAX_NOTE + 1)}).status_code == 413
+
+
+def test_sse_stream_and_homeowner_photo_request_flow(client):
+    # 1. SSE stream returns start, photo, transcript, reconcile, and complete events
+    with client.stream("POST", "/api/visits/v01_asbestos_old_cabinet/run/stream") as resp:
+        assert resp.status_code == 200
+        events = [line.removeprefix("data: ") for line in resp.iter_lines() if line.startswith("data: ")]
+    import json as _json
+    types = [_json.loads(e)["type"] for e in events]
+    assert "start" in types and "photo" in types and "transcript" in types and types[-1] == "complete"
+
+    # 2. Homeowner photo request creates a mobile upload page and fulfills the missing slot
+    req = client.post("/api/visits/v01_asbestos_old_cabinet/request-photo",
+                      json={"item_id": "photo_house_connection_box", "slot_label": "House connection box"}).json()
+    tok = req["token"]
+    assert req["status"] == "pending" and "House connection box" in req["message"]
+    page = client.get(f"/request/{tok}")
+    assert page.status_code == 200 and "House connection box" in page.text
+
+    box_photo = next(store.PROVIDED_IMAGES.glob("*_djus*"))
+    with box_photo.open("rb") as fh:
+        up = client.post(f"/api/request/{tok}/upload", files={"file": (box_photo.name, fh, "image/jpeg")}).json()
+    assert up["status"] == "uploaded"
+    polled = client.get(f"/api/request/{tok}").json()
+    assert polled["status"] == "uploaded" and polled["photo_id"]
+
+
+def test_custom_reonic_checklist_upload(client, tmp_path, monkeypatch):
+    from copilot import checklist as cl
+    monkeypatch.setattr(cl, "CUSTOM_DIR", tmp_path / "checklists")
+    cl.load.cache_clear()
+    sample = {
+        "name": "Custom Solar Express",
+        "type": "h360Offer",
+        "blocks": [{
+            "name": "Roof", "textColor": "#ffffff", "backgroundColor": "#1E4FD8",
+            "segments": [{
+                "name": "Quick Roof Check", "textColor": "#0F172A", "backgroundColor": "#EFF4FF",
+                "items": [{
+                    "id": "item-roof-1", "type": "Radio", "title": "Roof tile type", "description": "",
+                    "required": True, "isDropdown": False,
+                    "parts": [{"id": "opt-1", "text": "Pantile"}, {"id": "opt-2", "text": "Flat tile"}],
+                }],
+            }],
+        }],
+    }
+    import json as _json
+    res = client.post("/api/checklists", files={"file": ("custom.json", _json.dumps(sample).encode(), "application/json")})
+    assert res.status_code == 200
+    meta = res.json()
+    assert meta["custom"] is True and meta["items"] == 1
+    assert any(c["name"] == meta["name"] for c in client.get("/api/checklists").json())
+    cl.load.cache_clear()

@@ -1,15 +1,21 @@
 """HTTP API for the Site Visit Copilot.  Run: .venv/bin/uvicorn api:app --reload --port 8000"""
 from __future__ import annotations
 
+import html
 import io
+import json
 import os
+import queue
+import secrets
+import socket
+import threading
 import warnings
 from functools import lru_cache
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, Response
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
 from pydantic import BaseModel
@@ -178,21 +184,91 @@ def visit_detail(visit_id: str) -> dict:
     return _payload(visit, _saved(visit))
 
 
+@app.get("/api/checklists")
+def checklists() -> list[dict]:
+    out = []
+    for name in cl.available():
+        c = cl.load(name)
+        out.append({
+            "name": name, "id": c.id, "title": c.title,
+            "items": sum(1 for i in c.items() if i.type not in ("Title", "Description")),
+            "photo_slots": len(c.of_type("Image")),
+            "custom": name.startswith("custom_"),
+        })
+    return out
+
+
+@app.post("/api/checklists")
+async def upload_checklist(file: UploadFile = File(...)) -> dict:
+    """Upload any Reonic-format checklist JSON and make it immediately available for visits."""
+    raw_bytes = await file.read(2 * 1024 * 1024 + 1)
+    if len(raw_bytes) > 2 * 1024 * 1024:
+        raise HTTPException(413, "checklist JSON is larger than 2 MB")
+    try:
+        data = json.loads(raw_bytes.decode("utf-8"))
+        c = cl.save_custom(data)
+    except (UnicodeDecodeError, json.JSONDecodeError) as e:
+        raise HTTPException(400, f"not valid JSON: {e}")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {
+        "name": c.name, "id": c.id, "title": c.title,
+        "items": sum(1 for i in c.items() if i.type not in ("Title", "Description")),
+        "photo_slots": len(c.of_type("Image")),
+        "custom": True,
+    }
+
+
 @app.post("/api/visits/{visit_id}/run")
 def run(visit_id: str, provider: str | None = None, fresh: bool = False) -> dict:
     visit = _visit(visit_id)
     return _payload(visit, _run(visit, provider, fresh))
 
 
+@app.post("/api/visits/{visit_id}/run/stream")
+def run_stream(visit_id: str, provider: str | None = None, fresh: bool = False):
+    """Stream Server-Sent Events as each photo, transcript block, and reconciliation step completes."""
+    visit = _visit(visit_id)
+    checklist = _checklist(visit)
+    prov = _provider(provider)
+    prev = _saved(visit)
+    q: queue.Queue[dict | None] = queue.Queue()
+
+    def worker() -> None:
+        try:
+            result = run_visit(visit, checklist, prov, prev, reuse=not fresh, on_event=q.put)
+            store.save_result(result)
+            q.put({"type": "complete", "payload": _payload(visit, result)})
+        except Exception as e:
+            q.put({"type": "error", "message": str(e)})
+        finally:
+            q.put(None)
+
+    threading.Thread(target=worker, daemon=True).start()
+
+    def gen():
+        while True:
+            ev = q.get()
+            if ev is None:
+                break
+            yield f"data: {json.dumps(ev)}\n\n"
+
+    return StreamingResponse(gen(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
 @app.post("/api/visits")
 async def create(title: str = Form(""), transcript: str = Form(""), provider: str | None = Form(None),
+                 checklist: str | None = Form(None),
                  files: list[UploadFile] = File(default=[])) -> dict:
     _limit(title, MAX_TITLE, "title")
     _limit(transcript, MAX_TRANSCRIPT, "transcript")
+    if checklist and checklist not in cl.available():
+        raise HTTPException(400, f"unknown checklist '{checklist}'")
     uploads = await _read_uploads(files)
     if not uploads and not transcript.strip():
         raise HTTPException(400, "add at least one photo or a transcript")
-    visit = store.create_visit(title, uploads, transcript)
+    visit = store.create_visit(title, uploads, transcript, checklist=checklist)
     return _payload(visit, _run(visit, provider))
 
 
@@ -275,11 +351,180 @@ def export(visit_id: str) -> dict:
     """The filled checklist keyed by Reonic's own item and part ids."""
     visit = _visit(visit_id)
     checklist = _checklist(visit)
-    if checklist.name != "reonic":
-        raise HTTPException(400, "export is for visits on Reonic's checklist")
+    if checklist.name != "reonic" and not checklist.name.startswith("custom_"):
+        raise HTTPException(400, "export is for visits on a Reonic checklist")
     result = _result(visit)
     return {"checklist": checklist.id, "visit": visit.id, "items": reonic.export(checklist, result.items),
             "flags": [f.model_dump(exclude_none=True) for f in result.flags]}
+
+
+# --- Live homeowner photo request loop (QR / shareable mobile upload link) ---
+
+PHOTO_REQUESTS: dict[str, dict] = {}
+
+
+def _lan_ip() -> str | None:
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("10.255.255.255", 1))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except Exception:
+        return None
+
+
+class PhotoRequestBody(BaseModel):
+    item_id: str
+    slot_label: str
+
+
+@app.post("/api/visits/{visit_id}/request-photo")
+def create_photo_request(visit_id: str, body: PhotoRequestBody, request: Request) -> dict:
+    """Create a live upload link/QR so a homeowner can snap a missing photo from their phone."""
+    visit = _visit(visit_id)
+    if visit.kind == "test":
+        # create a working copy upfront so the test visit remains immutable while the live demo updates it
+        visit = store.copy_to_upload(visit)
+        _run(visit)
+    token = secrets.token_urlsafe(8)
+    base = str(request.base_url).rstrip("/")
+    lan_ip = _lan_ip()
+    port = request.url.port
+    lan_url = f"http://{lan_ip}:{port}/request/{token}" if lan_ip and request.url.hostname in ("localhost", "127.0.0.1") and port else f"{base}/request/{token}"
+    local_url = f"{base}/request/{token}"
+    message = (
+        f"Hi! Regarding your upcoming solar & heat pump offer ({visit.title.split(':')[0]}): "
+        f"we're missing one quick photo so our planner can finish your quote without a second visit:\n\n"
+        f"• {body.slot_label}\n\n"
+        f"You can snap and upload it directly here: {lan_url}"
+    )
+    PHOTO_REQUESTS[token] = {
+        "token": token,
+        "visit_id": visit.id,
+        "visit_title": visit.title,
+        "item_id": body.item_id,
+        "slot_label": body.slot_label,
+        "status": "pending",
+        "photo_id": None,
+        "url": local_url,
+        "lan_url": lan_url,
+        "message": message,
+    }
+    return PHOTO_REQUESTS[token]
+
+
+@app.get("/api/request/{token}")
+def get_photo_request(token: str) -> dict:
+    req = PHOTO_REQUESTS.get(token)
+    if not req:
+        raise HTTPException(404, "photo request not found")
+    return req
+
+
+@app.get("/api/request/{token}/qr.svg")
+def get_photo_request_qr(token: str):
+    from copilot import qr
+    req = PHOTO_REQUESTS.get(token)
+    if not req:
+        raise HTTPException(404, "photo request not found")
+    return Response(qr.to_svg(req["lan_url"]), media_type="image/svg+xml",
+                    headers={"Cache-Control": "no-store"})
+
+
+@app.get("/request/{token}", response_class=HTMLResponse)
+def homeowner_upload_page(token: str):
+    """Standalone mobile-first upload page the homeowner opens by scanning the QR code or tapping the SMS link."""
+    req = PHOTO_REQUESTS.get(token)
+    if not req:
+        return HTMLResponse("<h2>This upload link has expired.</h2>", status_code=404)
+    slot = html.escape(req["slot_label"])
+    title = html.escape(req["visit_title"].split(":")[0])
+    tok = html.escape(token)
+    return HTMLResponse(f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Upload Missing Photo · Site Visit Copilot</title>
+<style>
+  * {{ box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; }}
+  body {{ margin: 0; min-height: 100vh; background: linear-gradient(160deg, #07122B 0%, #0E2356 100%); color: #fff; display: flex; align-items: center; justify-content: center; padding: 20px; }}
+  .card {{ width: 100%; max-width: 420px; background: #fff; color: #0F172A; border-radius: 20px; padding: 28px 24px; box-shadow: 0 24px 60px rgba(0,0,0,0.35); }}
+  .brand {{ display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; color: #1E4FD8; letter-spacing: 0.02em; text-transform: uppercase; }}
+  h1 {{ margin: 14px 0 8px; font-size: 22px; line-height: 1.25; }}
+  p {{ margin: 0; color: #475569; font-size: 15px; line-height: 1.5; }}
+  .slot {{ margin: 18px 0; padding: 14px 16px; background: #EFF4FF; border: 1px solid #C7D9FF; border-radius: 12px; color: #102A6B; font-weight: 600; font-size: 16px; }}
+  .btn {{ display: flex; align-items: center; justify-content: center; width: 100%; padding: 15px 18px; border: 0; border-radius: 12px; background: #1E4FD8; color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; }}
+  .btn:disabled {{ opacity: 0.6; }}
+  .tips {{ margin-top: 16px; font-size: 13px; color: #64748B; }}
+  .done {{ display: none; text-align: center; padding: 12px 0; }}
+  .done h2 {{ color: #047857; margin: 10px 0 6px; }}
+  #err {{ color: #BE123C; font-size: 14px; margin-top: 12px; display: none; }}
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="brand">Site Visit Copilot · {title}</div>
+    <div id="form-box">
+      <h1>One quick photo needed</h1>
+      <p>Your installer needs this photo to finalize your quote without scheduling a second visit:</p>
+      <div class="slot">{slot}</div>
+      <input id="file" type="file" accept="image/*" capture="environment" style="display:none" />
+      <button id="btn" class="btn" onclick="document.getElementById('file').click()">Take or Choose Photo</button>
+      <div id="err"></div>
+      <div class="tips">Tip: Stand back enough so labels and surroundings are sharp and without flash glare.</div>
+    </div>
+    <div id="done" class="done">
+      <div style="font-size:44px">✓</div>
+      <h2>Photo received!</h2>
+      <p>Your installer's checklist is updating right now. You can close this page.</p>
+    </div>
+  </div>
+<script>
+const input = document.getElementById('file');
+const btn = document.getElementById('btn');
+const err = document.getElementById('err');
+input.addEventListener('change', async () => {{
+  const f = input.files[0];
+  if (!f) return;
+  err.style.display = 'none';
+  btn.disabled = true;
+  btn.textContent = 'Uploading & checking photo…';
+  try {{
+    const fd = new FormData();
+    fd.append('file', f);
+    const res = await fetch('/api/request/{tok}/upload', {{ method: 'POST', body: fd }});
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Upload failed');
+    document.getElementById('form-box').style.display = 'none';
+    document.getElementById('done').style.display = 'block';
+  }} catch (e) {{
+    err.textContent = e.message;
+    err.style.display = 'block';
+    btn.disabled = false;
+    btn.textContent = 'Try again';
+  }}
+}});
+</script>
+</body>
+</html>""")
+
+
+@app.post("/api/request/{token}/upload")
+async def fulfill_photo_request(token: str, file: UploadFile = File(...), provider: str | None = None) -> dict:
+    req = PHOTO_REQUESTS.get(token)
+    if not req:
+        raise HTTPException(404, "photo request not found")
+    uploads = await _read_uploads([file])
+    visit = _visit(req["visit_id"])
+    for name, data in uploads:
+        store.add_photo(visit, name, data)
+    saved = _saved(visit)
+    result = _run(visit, provider or (saved.provider if saved else None))
+    req["status"] = "uploaded"
+    req["photo_id"] = visit.photos[-1].id
+    return {"status": "uploaded", "visit_id": visit.id, "photo_id": req["photo_id"], "flags": len(result.flags)}
 
 
 @app.delete("/api/visits/{visit_id}")

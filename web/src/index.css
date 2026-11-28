@@ -2,10 +2,28 @@
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-reonic-navy: #0B1A3C;
+  --color-reonic-navy-soft: #132857;
+  --color-reonic-blue: #1E4FD8;
+  --color-reonic-blue-hover: #1841B5;
+  --color-reonic-ice: #F4F7FB;
 }
 
 html, body, #root { height: 100%; }
-body { @apply bg-slate-50 text-slate-900 antialiased; }
+body {
+  background-color: #F4F7FB;
+  color: #0F172A;
+  -webkit-font-smoothing: antialiased;
+}
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
-mark { @apply bg-amber-200 text-inherit rounded-sm px-0.5; }
+mark { @apply rounded-sm bg-amber-200/90 px-0.5 text-inherit; }
+
+@keyframes fadeSlideIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in {
+  animation: fadeSlideIn 0.22s ease-out both;
+}

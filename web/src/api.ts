@@ -7,6 +7,7 @@ export interface Evidence {
   quote?: string | null
   note?: string | null
   verified: boolean
+  box_2d?: number[] | null
 }
 export interface Candidate { source: 'photo' | 'transcript'; values: string[]; confidence: number }
 export interface ItemAnswer {
@@ -20,14 +21,22 @@ export interface ItemAnswer {
   note: string | null
   locked: boolean
 }
-export interface Flag { code: string; level: 'high' | 'medium' | 'low'; text: string; advice: string | null; item_id: string | null; evidence: Evidence[] }
+export interface Flag {
+  code: string
+  level: 'high' | 'medium' | 'low'
+  text: string
+  advice: string | null
+  impact?: string | null
+  item_id: string | null
+  evidence: Evidence[]
+}
 export interface PhotoReading {
   photo_id: string
   description: string
   slots: string[]
-  quality: { usable: boolean; issues: string[] }
+  quality: { usable: boolean; issues: string[]; box_2d?: number[] | null }
   observations: { item_id: string; values: string[]; confidence: number; evidence: Evidence }[]
-  findings: { code: string; confidence: number; detail: string }[]
+  findings: { code: string; confidence: number; detail: string; box_2d?: number[] | null }[]
   error: string | null
 }
 export interface Step { name: string; ms: number; detail: string }
@@ -52,7 +61,18 @@ export interface VisitSummary {
   checklist: string; has_result: boolean; provider: string | null; status_counts: Record<string, number>; high_flags: number
 }
 export interface Item { id: string; type: string; label: string; options: string[]; required: boolean; hint: string | null; computed: string | null; description: string | null; group: string | null }
-export interface Checklist { id: string; title: string; name: string; blocks: { id: string; title: string; segments: { id: string; title: string; items: Item[] }[] }[] }
+export interface Checklist {
+  id: string; title: string; name: string
+  blocks: {
+    id: string; title: string; color?: string | null; bg_color?: string | null
+    segments: { id: string; title: string; color?: string | null; bg_color?: string | null; items: Item[] }[]
+  }[]
+}
+export interface ChecklistMeta { name: string; id: string; title: string; items: number; photo_slots: number; custom: boolean }
+export interface PhotoRequest {
+  token: string; visit_id: string; visit_title: string; item_id: string; slot_label: string
+  status: 'pending' | 'uploaded'; photo_id: string | null; url: string; lan_url: string; message: string
+}
 export interface AppStatus { default_provider: string; gemini: boolean; gradium: boolean; clickhouse: boolean; vonage: boolean }
 export interface EvalSummary {
   provider: string; model: string | null; created_at: string; passed: number; total: number
@@ -60,6 +80,13 @@ export interface EvalSummary {
   by_field: Record<string, { passed: number; total: number; misses: { visit_id: string; expected: unknown; got: unknown }[] }>
   visits: Score[]
 }
+export type StreamEvent =
+  | { type: 'start'; total_photos: number; todo_photos: number; segments: number; provider: string }
+  | { type: 'photo'; reused: boolean; ms?: number; photo: PhotoReading }
+  | { type: 'transcript'; reused: boolean; statements: number; findings?: number; ms: number; detail?: string }
+  | { type: 'reconcile'; flags: number; conflicts: number; filled: number }
+  | { type: 'complete'; payload: Payload }
+  | { type: 'error'; message: string }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, init)
@@ -75,9 +102,44 @@ const json = (method: string, body: unknown): RequestInit => ({ method, headers:
 export const api = {
   status: () => call<AppStatus>('/api/status'),
   labels: () => call<Record<string, string>>('/api/labels'),
+  checklists: () => call<ChecklistMeta[]>('/api/checklists'),
+  uploadChecklist: (file: File) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    return call<ChecklistMeta>('/api/checklists', { method: 'POST', body: fd })
+  },
   visits: () => call<VisitSummary[]>('/api/visits'),
   visit: (id: string) => call<Payload>(`/api/visits/${id}`),
   run: (id: string, fresh = false) => call<Payload>(`/api/visits/${id}/run?fresh=${fresh}`, { method: 'POST' }),
+  runStream: async (id: string, fresh: boolean, onEvent: (ev: StreamEvent) => void): Promise<Payload> => {
+    const res = await fetch(`/api/visits/${id}/run/stream?fresh=${fresh}`, { method: 'POST' })
+    if (!res.ok || !res.body) {
+      let detail = res.statusText
+      try { detail = (await res.json()).detail ?? detail } catch { /* not json */ }
+      throw new Error(typeof detail === 'string' ? detail : JSON.stringify(detail))
+    }
+    const reader = res.body.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ''
+    let finalPayload: Payload | null = null
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      const chunks = buffer.split('\n\n')
+      buffer = chunks.pop() ?? ''
+      for (const chunk of chunks) {
+        const line = chunk.split('\n').find((l) => l.startsWith('data: '))
+        if (!line) continue
+        const ev = JSON.parse(line.slice(6)) as StreamEvent
+        onEvent(ev)
+        if (ev.type === 'error') throw new Error(ev.message)
+        if (ev.type === 'complete') finalPayload = ev.payload
+      }
+    }
+    if (!finalPayload) throw new Error('Stream ended before completion')
+    return finalPayload
+  },
   copy: (id: string, without: string[] = []) => call<Payload>(`/api/visits/${id}/copy`, json('POST', { without_photos: without })),
   correct: (id: string, item: string, value: string | string[] | null) => call<Payload>(`/api/visits/${id}/items/${item}`, json('PATCH', { value })),
   unlock: (id: string, item: string) => call<Payload>(`/api/visits/${id}/items/${item}/lock`, { method: 'DELETE' }),
@@ -88,13 +150,17 @@ export const api = {
     files.forEach((f) => fd.append('files', f))
     return call<Payload>(`/api/visits/${id}/photos`, { method: 'POST', body: fd })
   },
-  create: (title: string, transcript: string, files: File[]) => {
+  create: (title: string, transcript: string, files: File[], checklist?: string) => {
     const fd = new FormData()
     fd.append('title', title)
     fd.append('transcript', transcript)
+    if (checklist) fd.append('checklist', checklist)
     files.forEach((f) => fd.append('files', f))
     return call<Payload>('/api/visits', { method: 'POST', body: fd })
   },
+  requestPhoto: (visitId: string, item_id: string, slot_label: string) =>
+    call<PhotoRequest>(`/api/visits/${visitId}/request-photo`, json('POST', { item_id, slot_label })),
+  pollPhotoRequest: (token: string) => call<PhotoRequest>(`/api/request/${token}`),
   transcribe: (audio: Blob, name = 'note.webm') => {
     const fd = new FormData()
     fd.append('file', audio, name)

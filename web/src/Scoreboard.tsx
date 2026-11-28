@@ -44,10 +44,10 @@ export default function Scoreboard({ labels, onOpenVisit, onError }: { labels: R
       <div className="mx-auto max-w-6xl p-6">
         <div className="flex flex-wrap items-start gap-4">
           <div className="min-w-0 flex-1">
-            <h1 className="text-xl font-semibold">How we know it works</h1>
+            <h1 className="text-xl font-bold tracking-tight text-[#0B1A3C]">Validation Suite — How We Know It Works</h1>
             <p className="mt-1 max-w-3xl text-sm text-slate-600">
-              Each test visit is a complete, fictional site visit where we decided the right answers in advance and planted traps: a hazard in a photo,
-              a homeowner who misremembers, a photo nobody took. The copilot runs on all of them and every answer is compared with what we expected.
+              Complete site visits with ground-truth answers decided in advance and planted edge-case traps (asbestos roofs, outdated meter boards,
+              photo vs. customer contradictions, missing required photos, and held-out visits never used for tuning).
             </p>
           </div>
           <Button primary onClick={run} disabled={running}>{running ? <Loader2 size={15} className="animate-spin" /> : <Play size={15} />}Run all test visits</Button>

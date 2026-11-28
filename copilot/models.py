@@ -30,6 +30,7 @@ class Evidence(BaseModel):
     quote: str | None = None
     note: str | None = None
     verified: bool = True  # False when a transcript quote could not be found verbatim
+    box_2d: list[int] | None = None  # [ymin, xmin, ymax, xmax] scaled 0..1000 on the photo
 
 
 class Observation(BaseModel):
@@ -46,11 +47,13 @@ class Finding(BaseModel):
     confidence: float = 0.5
     detail: str = ""
     evidence: Evidence | None = None
+    box_2d: list[int] | None = None
 
 
 class Quality(BaseModel):
     usable: bool = True
     issues: list[str] = Field(default_factory=list)
+    box_2d: list[int] | None = None
 
 
 class PhotoReading(BaseModel):
@@ -95,6 +98,7 @@ class Flag(BaseModel):
     level: Level
     text: str
     advice: str | None = None
+    impact: str | None = None
     item_id: str | None = None
     evidence: list[Evidence] = Field(default_factory=list)
 
