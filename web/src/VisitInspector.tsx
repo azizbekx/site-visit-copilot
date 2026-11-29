@@ -11,10 +11,10 @@ import {
   ExternalLink,
   ImagePlus,
   LayoutGrid,
+  Link2,
   ListChecks,
   MessageCircle,
   Mic,
-  QrCode,
   RotateCcw,
   Scale,
   Search,
@@ -326,6 +326,7 @@ export function VisitInspector({
           <div className="min-h-0 flex-1 overflow-y-auto">
             {globalMode === 'issues' && (
               <AllIssuesOverview
+                visit={visit}
                 overview={overview}
                 result={result}
                 hazards={hazards}
@@ -376,7 +377,7 @@ export function VisitInspector({
                       onClick={() => onAskHomeowner(null)}
                       className="inline-flex items-center gap-1 rounded-lg bg-[#1E4FD8] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#1841B5]"
                     >
-                      <QrCode size={11} />Ask homeowner ({missingCount})
+                      <Link2 size={11} />Ask homeowner ({missingCount})
                     </button>
                   )}
                 </div>
@@ -447,7 +448,7 @@ export function VisitInspector({
                                 onClick={() => onAskHomeowner(item.id)}
                                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#1E4FD8] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#1841B5] disabled:opacity-50"
                               >
-                                <QrCode size={12} />Ask homeowner
+                                <Link2 size={12} />Ask homeowner
                               </button>
                               <button
                                 type="button"
@@ -540,6 +541,15 @@ export function VisitInspector({
 
             {globalMode === 'transcript' && (
               <div className="p-4">
+                {visit.audio_url && (
+                  <div className="mb-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+                    <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-slate-700">
+                      <Mic size={12} className="text-[#1E4FD8]" />
+                      Site-visit audio recording
+                    </div>
+                    <audio controls preload="metadata" src={visit.audio_url} className="h-8 w-full" />
+                  </div>
+                )}
                 <div className="relative mb-3">
                   <Search size={13} className="pointer-events-none absolute top-2.5 left-3 text-slate-400" />
                   <input
@@ -607,6 +617,63 @@ export function VisitInspector({
   )
 }
 
+function conflictPreview(
+  answer: ItemAnswer,
+  transcript: Payload['visit']['transcript'],
+  customerName: string,
+): {
+  photoValue: string | null
+  chatValue: string | null
+  fallbackNote: string
+  quote: string | null
+  speaker: string | null
+} {
+  const photoCand = answer.candidates.find((c) => c.source === 'photo')
+  const spokenCand = answer.candidates.find((c) => c.source === 'transcript')
+  const photoVal = photoCand ? photoCand.values.join(', ') : null
+  const chatVal = spokenCand ? spokenCand.values.join(', ') : null
+  const photoVsChat = !!(photoVal && chatVal && photoVal !== chatVal)
+
+  const spokenEv =
+    answer.evidence.find((e) => e.segment != null && e.quote) ??
+    answer.evidence.find((e) => e.segment != null)
+  const seg = spokenEv?.segment != null ? transcript.find((s) => s.idx === spokenEv.segment) : undefined
+  const quote = spokenEv?.quote?.trim() || seg?.text?.trim() || null
+
+  let speaker: string | null = null
+  if (seg?.speaker) {
+    const s = seg.speaker.toLowerCase()
+    if (
+      s.startsWith('consultant') ||
+      s.startsWith('installer') ||
+      s.startsWith('berater') ||
+      s.startsWith('technician') ||
+      s.startsWith('planner') ||
+      s === 'you'
+    ) {
+      speaker = 'You'
+    } else if (
+      s.startsWith('homeowner') ||
+      s.startsWith('customer') ||
+      s.startsWith('kunde') ||
+      s.startsWith('kundin') ||
+      s === 'speaker'
+    ) {
+      speaker = customerName.trim() || 'Homeowner'
+    } else {
+      speaker = seg.speaker
+    }
+  }
+
+  return {
+    photoValue: photoVsChat ? photoVal : null,
+    chatValue: photoVsChat ? chatVal : null,
+    fallbackNote: answer.note ?? 'Sources disagree — click to compare',
+    quote,
+    speaker,
+  }
+}
+
 /**
  * Zone-scoped Inspector: opened when clicking any part on the 3D house.
  * Everything shown here (Photos, Chat messages, Issues, Verified facts) belongs strictly to THIS part.
@@ -670,8 +737,10 @@ function ZoneScopedPane({
   )
 
   const attention = rows.filter((r) => r.answer.status !== 'filled' && r.answer.status !== 'corrected')
+  const zoneConflicts = attention.filter((r) => r.answer.status === 'conflict')
+  const otherAttention = attention.filter((r) => r.answer.status !== 'conflict')
   const verified = rows.filter((r) => r.answer.status === 'filled' || r.answer.status === 'corrected')
-  const zoneMissingItems = attention.filter((r) => r.answer.status === 'missing')
+  const zoneMissingItems = otherAttention.filter((r) => r.answer.status === 'missing')
 
   // Strictly compute photos related to THIS part of the house
   const zonePhotos = useMemo(() => {
@@ -894,6 +963,64 @@ function ZoneScopedPane({
               </div>
             )}
 
+            {/* Quick Conflict Showcase in this zone — surfaced right below the photo */}
+            {zoneConflicts.length > 0 && (
+              <div className="space-y-2">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-rose-700 uppercase">
+                  <Scale size={12} />
+                  Conflicts ({zoneConflicts.length})
+                </div>
+                {zoneConflicts.map(({ item, answer }) => {
+                  const preview = conflictPreview(answer, visit.transcript, customerName)
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onSelectItem(item.id)}
+                      className="group block w-full rounded-xl border border-rose-200/90 bg-rose-50/50 p-3 text-left transition hover:border-rose-400 hover:bg-rose-50/80"
+                    >
+                      <div className="flex items-center gap-2">
+                        <StatusTick status="conflict" />
+                        <span className="min-w-0 flex-1 truncate text-xs font-bold text-rose-950">{item.label}</span>
+                        <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold text-rose-700 group-hover:text-rose-900">
+                          Compare
+                          <ChevronRight size={13} className="transition group-hover:translate-x-0.5" />
+                        </span>
+                      </div>
+
+                      {preview.photoValue && preview.chatValue ? (
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+                          <span className="inline-flex items-center gap-1 rounded-md border border-slate-200/90 bg-white px-2 py-0.5 font-medium text-slate-700">
+                            <Camera size={10} className="text-slate-400" />
+                            <span className="text-slate-500">Photo:</span>
+                            <strong className="text-[#0B1A3C]">{preview.photoValue}</strong>
+                          </span>
+                          <span className="font-semibold text-rose-500">vs</span>
+                          <span className="inline-flex items-center gap-1 rounded-md border border-rose-200/90 bg-white px-2 py-0.5 font-medium text-rose-900">
+                            <MessageCircle size={10} className="text-rose-500" />
+                            <span className="text-rose-600/80">Chat:</span>
+                            <strong>{preview.chatValue}</strong>
+                          </span>
+                        </div>
+                      ) : (
+                        <p className="mt-1.5 text-[11px] leading-relaxed text-rose-900/90">{preview.fallbackNote}</p>
+                      )}
+
+                      {preview.quote && (
+                        <div className="mt-2 flex items-start gap-1.5 rounded-lg border border-rose-200/70 bg-white/90 px-2.5 py-1.5 text-[11px] leading-snug text-slate-700">
+                          <MessageCircle size={11} className="mt-0.5 shrink-0 text-rose-500" />
+                          <span className="line-clamp-2 min-w-0">
+                            {preview.speaker && <span className="font-semibold text-slate-900">{preview.speaker}: </span>}
+                            <span className="italic">“{preview.quote}”</span>
+                          </span>
+                        </div>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+
             {/* Planner warnings in this zone */}
             {hazards.length > 0 && (
               <div className="space-y-2">
@@ -929,13 +1056,13 @@ function ZoneScopedPane({
               </div>
             )}
 
-            {/* Needs attention in this zone */}
-            {attention.length > 0 && (
+            {/* Remaining needs attention in this zone (missing / review) */}
+            {otherAttention.length > 0 && (
               <div className="space-y-1.5">
                 <div className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
-                  Needs attention ({attention.length})
+                  Needs attention ({otherAttention.length})
                 </div>
-                {attention.map(({ item, answer }) => (
+                {otherAttention.map(({ item, answer }) => (
                   <div
                     key={item.id}
                     className="group flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white p-1.5 transition hover:border-[#1E4FD8]/60 hover:bg-[#F8FAFF]"
@@ -949,9 +1076,7 @@ function ZoneScopedPane({
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-xs font-semibold text-[#0B1A3C]">{item.label}</div>
                         <div className="mt-0.5 truncate text-[11px] text-slate-500">
-                          {answer.status === 'conflict'
-                            ? 'Photo & chat disagree — click to compare'
-                            : answer.status === 'missing'
+                          {answer.status === 'missing'
                             ? item.type === 'Image'
                               ? 'Required photo missing'
                               : 'Missing required answer'
@@ -972,10 +1097,10 @@ function ZoneScopedPane({
                     onClick={() => onAskHomeowner(zoneMissingItems[0].item.id)}
                     className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-[#EFF4FF] px-3 py-2 text-xs font-semibold text-[#1E4FD8] transition hover:bg-blue-100 disabled:opacity-50"
                   >
-                    <QrCode size={13} />
+                    <Link2 size={13} />
                     {missingCount > 1
                       ? `Ask ${customerName} for all ${missingCount} missing items in 1 form`
-                      : `Ask ${customerName} via 1-tap link / QR`}
+                      : `Ask ${customerName} via 1-tap link`}
                   </button>
                 )}
               </div>
@@ -1037,7 +1162,7 @@ function ZoneScopedPane({
                       onClick={() => onAskHomeowner(zoneMissingItems[0]?.item.id ?? null)}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-[#EFF4FF] px-3 py-1.5 text-xs font-semibold text-[#1E4FD8] hover:bg-blue-100"
                     >
-                      <QrCode size={12} />Ask homeowner
+                      <Link2 size={12} />Ask homeowner
                     </button>
                   )}
                 </div>
@@ -1529,7 +1654,7 @@ function ItemDetailPane({
                     onClick={onAskHomeowner}
                     className="inline-flex items-center gap-1.5 rounded-lg bg-[#1E4FD8] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1841B5] disabled:opacity-50"
                   >
-                    <QrCode size={13} />
+                    <Link2 size={13} />
                     {missingCount > 1 ? `Ask in 1 form (${missingCount} missing)` : 'Ask homeowner'}
                   </button>
                   {item.type === 'Image' && (
@@ -1617,6 +1742,7 @@ function ItemDetailPane({
 }
 
 function AllIssuesOverview({
+  visit,
   overview,
   result,
   hazards,
@@ -1630,6 +1756,7 @@ function AllIssuesOverview({
   onOpenEvidence,
   onAskHomeowner,
 }: {
+  visit: Payload['visit']
   overview: Payload['overview']
   result: NonNullable<Payload['result']>
   hazards: Flag[]
@@ -1684,7 +1811,7 @@ function AllIssuesOverview({
         >
           <div className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1E4FD8] text-white">
-              <QrCode size={15} />
+              <Link2 size={15} />
             </span>
             <div>
               <div className="text-xs font-bold text-[#0B1A3C]">
@@ -1705,14 +1832,17 @@ function AllIssuesOverview({
           </div>
           {conflicts.map((a) => {
             const item = itemMap[a.item_id]
+            const preview = conflictPreview(a, visit.transcript, overview.customer)
             return (
               <button
                 key={a.item_id}
                 type="button"
                 onClick={() => onSelectItem(a.item_id)}
-                className="group flex w-full items-center gap-2.5 rounded-xl border border-rose-200/80 bg-rose-50/35 px-3 py-2.5 text-left transition hover:border-rose-400 hover:bg-rose-50/70"
+                className="group flex w-full items-start gap-2.5 rounded-xl border border-rose-200/80 bg-rose-50/35 px-3 py-2.5 text-left transition hover:border-rose-400 hover:bg-rose-50/70"
               >
-                <StatusTick status="conflict" />
+                <div className="mt-0.5">
+                  <StatusTick status="conflict" />
+                </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
                     <span className="truncate text-xs font-bold text-rose-950">{item.label}</span>
@@ -1722,11 +1852,22 @@ function AllIssuesOverview({
                       </span>
                     )}
                   </div>
-                  <div className="mt-0.5 truncate text-[11px] text-rose-800/80">
-                    {a.candidates.map((c) => `${c.source === 'photo' ? 'Photo' : 'Chat'}: ${c.values.join(', ')}`).join(' vs ')}
+                  <div className="mt-0.5 truncate text-[11px] text-rose-800/85">
+                    {preview.photoValue && preview.chatValue
+                      ? `Photo: ${preview.photoValue} vs Chat: ${preview.chatValue}`
+                      : preview.fallbackNote}
                   </div>
+                  {preview.quote && (
+                    <div className="mt-1.5 flex items-start gap-1.5 rounded-lg border border-rose-200/70 bg-white/85 px-2 py-1 text-[11px] leading-snug text-slate-700">
+                      <MessageCircle size={11} className="mt-0.5 shrink-0 text-rose-500" />
+                      <span className="line-clamp-2 min-w-0">
+                        {preview.speaker && <span className="font-semibold text-slate-900">{preview.speaker}: </span>}
+                        <span className="italic">“{preview.quote}”</span>
+                      </span>
+                    </div>
+                  )}
                 </div>
-                <ChevronRight size={14} className="shrink-0 text-rose-400 transition group-hover:translate-x-0.5 group-hover:text-rose-700" />
+                <ChevronRight size={14} className="mt-0.5 shrink-0 text-rose-400 transition group-hover:translate-x-0.5 group-hover:text-rose-700" />
               </button>
             )
           })}

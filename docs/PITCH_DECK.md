@@ -10,7 +10,7 @@
 *From messy site photos & conversations to an evidence-backed Reonic checklist.*
 
 - **Track:** Reonic — Site Visit Copilot
-- **Partner tech in live path:** Google Gemini · Gradium Voice STT · Aikido Security
+- **Partner tech (4):** Google Gemini · Gradium Voice STT · Tavily Search · Aikido Security
 
 ---
 
@@ -48,7 +48,7 @@ Unsorted Photos + Transcript (+ Gradium Voice Notes) + Any Reonic Checklist
 - **Spatial 3D House View:** Parametric house schematic derived directly from the filled checklist, showing roof, meter cabinet, heating, and outdoor unit status + **estimated € at risk**.
 - **Grounded Evidence:** Every answer links to a **verbatim transcript quote** or an **annotated photo with `box_2d` bounding boxes**.
 - **One-Click Refine & Lock:** Human confirmations are permanently locked; **Gradium voice notes** and new photos run incrementally (~5–7 s).
-- **Homeowner Follow-Up Link / QR (`/request/{token}`):** One mobile form collects missing photos *and* answers — Gemini verifies uploads against the requested slot automatically.
+- **Homeowner Follow-Up Link (`/request/{token}`):** One mobile form collects missing photos *and* answers — Gemini verifies uploads against the requested slot automatically.
 
 ---
 
@@ -60,7 +60,7 @@ Unsorted Photos + Transcript (+ Gradium Voice Notes) + Any Reonic Checklist
 ---
 
 ## Slide 6 — How We Know It Works (Evaluation & Honest Failures)
-**11 complete test visits · 79 photos · 44 planted traps · 56 offline unit/API tests**
+**11 complete test visits · 79 photos · 44 planted traps · 57 offline unit/API tests**
 
 | Test Suite | Checks | Traps Caught |
 |---|---:|---:|
@@ -83,12 +83,13 @@ Unsorted Photos + Transcript (+ Gradium Voice Notes) + Any Reonic Checklist
 ## Slide 7 — Business Impact & Security
 **Clear ROI for Reonic installers on Monday morning:**
 - **~20–30 min saved** per site visit in manual checklist entry and photo sorting.
-- **Fewer second visits** (€250–€400 saved per trip) via one-click homeowner QR photo & answer follow-ups.
+- **Fewer second visits** (€250–€400 saved per trip) via one-click homeowner photo & answer follow-up links.
 - **Fewer installation-day surprises** (€1,500–€4,500 avoided) by surfacing asbestos roofs, outdated screw-fuse cabinets, and missing hot-water tanks before quoting.
 
 **Security & Partner Stack:**
 - **Gemini (`gemini-3.5-flash` + Nano Banana 2.1):** Core multimodal vision/transcript pipeline + synthetic test-visit generation.
 - **Gradium:** Real-time on-site voice note transcription (`ffmpeg` pipe-whitelisted).
+- **Tavily:** Live, cited German rule lookups on each flagged hazard (TRGS 519 asbestos, VDE-AR-N 4100 meter cabinets, §14a EnWG).
 - **Aikido:** Continuous repo scanning + strict upload hardening (PIL decode check, 15 MB / 60 MP decompression-bomb guard, neutral file IDs, security headers, zero committed Reonic data).
 
 ---

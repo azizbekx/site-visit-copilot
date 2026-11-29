@@ -1,15 +1,17 @@
-"""Voice notes: speech-to-text with Gradium.
+"""Voice notes and full site-visit audio transcription (Gradium STT + Gemini audio).
 
-A consultant records a short note on site ("main fuse is three times thirty-five amps"). The
-recording is converted to WAV, transcribed by Gradium, shown to the consultant for a look,
-and then added to the conversation as a new segment that the pipeline reads like any other.
+- On-site consultant voice notes use Gradium speech-to-text (falling back to Gemini audio if Gradium is not set).
+- Full multi-speaker site-visit recordings use Gemini multimodal audio for speaker-diarized transcription
+  ("Consultant:" / "Homeowner:" with timestamps), falling back to Gradium STT.
 """
 from __future__ import annotations
 
 import json
+import mimetypes
 import os
 import shutil
 import subprocess
+from pathlib import Path
 
 import httpx
 
@@ -17,12 +19,25 @@ GRADIUM_URL = "https://api.gradium.ai/api/speech/asr"
 MAX_AUDIO_BYTES = 25 * 1024 * 1024
 MAX_SECONDS = 290  # Gradium sessions last up to 300 s
 
+AUDIO_MIME = {
+    ".wav": "audio/wav",
+    ".mp3": "audio/mpeg",
+    ".m4a": "audio/mp4",
+    ".mp4": "audio/mp4",
+    ".webm": "audio/webm",
+    ".ogg": "audio/ogg",
+}
+
 
 class VoiceError(RuntimeError):
     pass
 
 
 def available() -> bool:
+    return (bool(os.getenv("GRADIUM_API_KEY")) and shutil.which("ffmpeg") is not None) or bool(os.getenv("GEMINI_API_KEY"))
+
+
+def gradium_available() -> bool:
     return bool(os.getenv("GRADIUM_API_KEY")) and shutil.which("ffmpeg") is not None
 
 
@@ -43,12 +58,10 @@ def to_wav(audio: bytes) -> bytes:
     return proc.stdout
 
 
-def transcribe(audio: bytes) -> str:
+def _transcribe_gradium(audio: bytes) -> str:
     key = os.getenv("GRADIUM_API_KEY")
     if not key:
         raise VoiceError("GRADIUM_API_KEY is not set")
-    if len(audio) > MAX_AUDIO_BYTES:
-        raise VoiceError("recording is larger than 25 MB")
     wav = to_wav(audio)
     params = {"json_config": json.dumps({"language": os.getenv("GRADIUM_LANGUAGE", "en")})}
     headers = {"x-api-key": key, "Content-Type": "audio/wav"}
@@ -72,3 +85,60 @@ def transcribe(audio: bytes) -> str:
     if not text:
         raise VoiceError("no speech recognised in the recording")
     return text
+
+
+def _transcribe_gemini(audio: bytes, filename: str = "audio.wav", diarize: bool = False) -> str:
+    from google.genai import types
+    from .providers.gemini import GeminiProvider
+
+    ext = Path(filename).suffix.lower()
+    mime = AUDIO_MIME.get(ext) or mimetypes.guess_type(filename)[0] or "audio/wav"
+    if not mime.startswith("audio/"):
+        mime = "audio/wav"
+    try:
+        prov = GeminiProvider()
+        prompt = (
+            "Transcribe this solar/heat-pump site-visit conversation verbatim.\n"
+            "Format EVERY speaker turn on its own line as:\n"
+            "[MM:SS] Consultant: <exact spoken words>\n"
+            "[MM:SS] Homeowner: <exact spoken words>\n"
+            "If there is only one speaker, label them Consultant. "
+            "Preserve all numbers, measurements, fuse ratings, and serial IDs exactly as spoken. "
+            "Output ONLY the transcript lines, with no markdown or preamble."
+            if diarize
+            else "Transcribe this short on-site consultant voice note verbatim in plain text. "
+                 "Preserve all numbers, measurements, and fuse ratings accurately. Output ONLY the spoken text."
+        )
+        resp = prov.client.models.generate_content(
+            model=prov.model,
+            contents=[prompt, types.Part.from_bytes(data=audio, mime_type=mime)],
+            config=types.GenerateContentConfig(temperature=0.0),
+        )
+        text = (resp.text or "").strip()
+    except Exception as e:
+        raise VoiceError(f"Gemini audio transcription failed: {e}") from e
+    if not text:
+        raise VoiceError("no speech recognised in the recording")
+    return text
+
+
+def transcribe(audio: bytes, filename: str = "note.webm") -> str:
+    if len(audio) > MAX_AUDIO_BYTES:
+        raise VoiceError("recording is larger than 25 MB")
+    if gradium_available():
+        return _transcribe_gradium(audio)
+    if os.getenv("GEMINI_API_KEY"):
+        return _transcribe_gemini(audio, filename=filename, diarize=False)
+    raise VoiceError("No speech-to-text provider configured (set GRADIUM_API_KEY or GEMINI_API_KEY)")
+
+
+def transcribe_conversation(audio: bytes, filename: str = "visit.wav") -> tuple[str, str]:
+    """Transcribe a multi-speaker site-visit recording into 'Speaker: text' lines. Returns (transcript, provider)."""
+    if len(audio) > MAX_AUDIO_BYTES:
+        raise VoiceError("recording is larger than 25 MB")
+    if os.getenv("GEMINI_API_KEY"):
+        return _transcribe_gemini(audio, filename=filename, diarize=True), "gemini"
+    if gradium_available():
+        text = _transcribe_gradium(audio)
+        return f"Consultant: {text}", "gradium"
+    raise VoiceError("No audio transcription provider configured (set GEMINI_API_KEY or GRADIUM_API_KEY)")

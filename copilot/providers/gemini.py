@@ -228,11 +228,15 @@ class GeminiProvider:
 
     def __init__(self) -> None:
         from google import genai
+        from google.genai import types
+        import httpx2
 
         key = os.getenv("GEMINI_API_KEY")
         if not key:
             raise RuntimeError("GEMINI_API_KEY is not set. Add it to .env, or run with COPILOT_PROVIDER=fake.")
-        self.client = genai.Client(api_key=key)
+        # Force IPv4 so venue Wi-Fi networks with broken IPv6 never stall Gemini calls
+        ipv4_client = httpx2.Client(transport=httpx2.HTTPTransport(local_address="0.0.0.0"), timeout=120.0)
+        self.client = genai.Client(api_key=key, http_options=types.HttpOptions(httpx_client=ipv4_client))
         self.model = os.getenv("GEMINI_MODEL") or self._pick_model()
 
     @lru_cache

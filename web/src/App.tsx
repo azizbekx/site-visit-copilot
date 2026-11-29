@@ -5,18 +5,17 @@ import {
   Check,
   CheckCircle2,
   ClipboardList,
-  Copy,
   FileJson,
   FileUp,
   Home,
   ImagePlus,
+  Link2,
   Loader2,
   MessageCircle,
   Mic,
   MoreHorizontal,
   Play,
   Plus,
-  QrCode,
   RotateCcw,
   Sparkles,
   Square,
@@ -232,7 +231,10 @@ export default function App() {
   const visit = payload?.visit
   const result = payload?.result
   const checklist = payload?.checklist
-  const thumbs = useMemo(() => Object.fromEntries((visit?.photos ?? []).map((p) => [p.id, `${p.url}?w=320`])), [visit])
+  const thumbs = useMemo(
+    () => Object.fromEntries((visit?.photos ?? []).map((p) => [p.id, `${p.url}${p.url.includes('?') ? '&' : '?'}w=320`])),
+    [visit],
+  )
 
   const itemMap = useMemo(() => {
     const m: Record<string, Item> = {}
@@ -311,11 +313,13 @@ export default function App() {
     }
   }, [result, required, payload?.overview.stage])
 
-  const editableId = async (): Promise<string | null> => {
+  const canEditSources = visit?.kind === 'upload'
+
+  const requireEditable = (): string | null => {
     if (!visit) return null
     if (visit.kind === 'upload') return visit.id
-    const copy = await act('Creating working copy', () => api.copy(visit.id))
-    return copy?.visit.id ?? null
+    setError('Benchmark fixtures are read-only so validation scores stay clean. Create or edit customer visits from the Visits board.')
+    return null
   }
 
   const missingCandidates = useMemo<MissingCandidate[]>(() => {
@@ -463,6 +467,14 @@ export default function App() {
                   Held-out
                 </span>
               )}
+              {visit?.kind === 'test' && (
+                <span
+                  className="hidden shrink-0 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700 sm:inline"
+                  title="Ground-truth benchmark fixture from Validation"
+                >
+                  Benchmark
+                </span>
+              )}
             </nav>
           ) : (
             <nav aria-label="Main navigation" className="flex items-center gap-1">
@@ -541,27 +553,28 @@ export default function App() {
 
           {page === 'visit' && visit && checklist ? (
             <>
-              <button
-                type="button"
-                onClick={() => setNoting(true)}
-                disabled={!!busy}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50"
-              >
-                <Mic size={13} className="text-slate-500" />
-                <span className="hidden sm:inline">{status?.gradium ? 'Voice note' : 'Add note'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={async () => {
-                  const id = await editableId()
-                  if (id) fileInput.current?.click()
-                }}
-                disabled={!!busy}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50"
-              >
-                <ImagePlus size={13} className="text-slate-500" />
-                <span className="hidden sm:inline">Add photo</span>
-              </button>
+              {canEditSources && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setNoting(true)}
+                    disabled={!!busy}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50"
+                  >
+                    <Mic size={13} className="text-slate-500" />
+                    <span className="hidden sm:inline">{status?.gradium ? 'Voice note' : 'Add note'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => fileInput.current?.click()}
+                    disabled={!!busy}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50"
+                  >
+                    <ImagePlus size={13} className="text-slate-500" />
+                    <span className="hidden sm:inline">Add photo</span>
+                  </button>
+                </>
+              )}
 
               {/* Secondary Actions Overflow Menu */}
               <div className="relative" ref={menuRef}>
@@ -600,7 +613,7 @@ export default function App() {
                         {showTrace ? 'Hide pipeline trace' : `Pipeline trace (${result.trace.length} steps)`}
                       </button>
                     )}
-                    {(visit.checklist === 'reonic' || visit.checklist.startsWith('custom_')) && result && (
+                    {(visit.checklist === 'reonic' || visit.checklist === 'wallbox_battery' || visit.checklist.startsWith('custom_')) && result && (
                       <a
                         href={`/api/visits/${visit.id}/export`}
                         target="_blank"
@@ -611,20 +624,6 @@ export default function App() {
                         <FileJson size={13} className="text-slate-400" />
                         Export Reonic JSON
                       </a>
-                    )}
-                    {visit.kind === 'test' && (
-                      <button
-                        type="button"
-                        disabled={!!busy}
-                        onClick={() => {
-                          setMenuOpen(false)
-                          act('Creating working copy', () => api.copy(visit.id))
-                        }}
-                        className="flex w-full items-center gap-2 px-3 py-2 text-left font-medium text-slate-700 hover:bg-slate-50"
-                      >
-                        <Copy size={13} className="text-slate-400" />
-                        Make working copy
-                      </button>
                     )}
                     {visit.kind === 'upload' && (
                       <button
@@ -1067,7 +1066,7 @@ export default function App() {
                             onClick={() => openAskHomeowner(null)}
                             className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-[#EFF4FF] px-3 py-1.5 text-xs font-semibold text-[#1E4FD8] transition hover:bg-blue-100 disabled:opacity-50"
                           >
-                            <QrCode size={13} />
+                            <Link2 size={13} />
                             Ask homeowner ({missingCandidates.length} missing)
                           </button>
                         )}
@@ -1152,7 +1151,7 @@ export default function App() {
                             onClick={() => openAskHomeowner(null)}
                             className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-[#EFF4FF] px-2.5 py-1 text-xs font-medium text-[#1E4FD8] hover:bg-blue-100 disabled:opacity-50"
                           >
-                            <QrCode size={12} />Ask homeowner ({missingCandidates.length})
+                            <Link2 size={12} />Ask homeowner ({missingCandidates.length})
                           </button>
                         )}
                         <div className="flex items-center gap-1 font-medium">
@@ -1254,9 +1253,8 @@ export default function App() {
                                             onPhoto={(pid) => setLightbox({ photoId: pid })}
                                             onCorrect={(v) => act('Updating checklist', () => api.correct(visit.id, item.id, v))}
                                             onUnlock={() => act('Reopening item', () => api.unlock(visit.id, item.id))}
-                                            onAddPhoto={async () => {
-                                              const id = await editableId()
-                                              if (id) fileInput.current?.click()
+                                            onAddPhoto={() => {
+                                              if (requireEditable()) fileInput.current?.click()
                                             }}
                                             onRequestPhoto={
                                               item.type === 'Image' ? () => openAskHomeowner(item.id) : undefined
@@ -1307,11 +1305,12 @@ export default function App() {
                       onJumpToChecklist={jumpToChecklistItem}
                       onCorrect={(id, v) => act('Updating checklist', () => api.correct(visit.id, id, v))}
                       onUnlock={(id) => act('Reopening item', () => api.unlock(visit.id, id))}
-                      onAddPhoto={async () => {
-                        const id = await editableId()
-                        if (id) fileInput.current?.click()
+                      onAddPhoto={() => {
+                        if (requireEditable()) fileInput.current?.click()
                       }}
-                      onAddVoiceNote={() => setNoting(true)}
+                      onAddVoiceNote={() => {
+                        if (requireEditable()) setNoting(true)
+                      }}
                       onAskHomeowner={openAskHomeowner}
                     />
                   </div>
@@ -1406,14 +1405,15 @@ export default function App() {
       {creating && (
         <NewVisit
           checklists={checklists}
+          canTranscribe={!!(status?.gemini || status?.gradium)}
           onUploadedChecklist={async () => {
             await refreshChecklists()
             api.labels().then(setLabels)
           }}
           onClose={() => setCreating(false)}
-          onCreate={async (title, transcript, files, clName) => {
+          onCreate={async (title, transcript, files, clName, audioFile) => {
             setCreating(false)
-            await act('Analyzing new site visit', () => api.create(title, transcript, files, clName))
+            await act('Analyzing new site visit', () => api.create(title, transcript, files, clName, audioFile))
           }}
         />
       )}
@@ -1424,7 +1424,7 @@ export default function App() {
           onClose={() => setNoting(false)}
           onSave={async (text) => {
             setNoting(false)
-            const id = await editableId()
+            const id = requireEditable()
             if (id) await act('Updating checklist from voice note', () => api.addNote(id, text))
           }}
         />
@@ -1491,22 +1491,30 @@ function LivePipelinePanel({
 
 function NewVisit({
   checklists,
+  canTranscribe,
   onUploadedChecklist,
   onClose,
   onCreate,
 }: {
   checklists: ChecklistMeta[]
+  canTranscribe: boolean
   onUploadedChecklist: () => Promise<void>
   onClose: () => void
-  onCreate: (title: string, transcript: string, files: File[], checklist?: string) => void
+  onCreate: (title: string, transcript: string, files: File[], checklist?: string, audioFile?: File | null) => void
 }) {
   const [title, setTitle] = useState('')
   const [transcript, setTranscript] = useState('')
   const [files, setFiles] = useState<File[]>([])
+  const [audioFile, setAudioFile] = useState<File | null>(null)
+  const [audioState, setAudioState] = useState<'idle' | 'recording' | 'transcribing'>('idle')
+  const [audioErr, setAudioErr] = useState<string | null>(null)
+  const [audioInfo, setAudioInfo] = useState<string | null>(null)
   const [selectedChecklist, setSelectedChecklist] = useState(checklists[0]?.name ?? '')
   const [uploadingCl, setUploadingCl] = useState(false)
   const [clError, setClError] = useState<string | null>(null)
   const clInput = useRef<HTMLInputElement>(null)
+  const audioInput = useRef<HTMLInputElement>(null)
+  const recorder = useRef<MediaRecorder | null>(null)
 
   const handleUploadChecklist = async (f: File) => {
     setUploadingCl(true)
@@ -1522,6 +1530,45 @@ function NewVisit({
     }
   }
 
+  const handleAudioFile = async (f: File) => {
+    setAudioFile(f)
+    setAudioErr(null)
+    setAudioInfo(null)
+    if (!canTranscribe) return
+    setAudioState('transcribing')
+    try {
+      const res = await api.transcribeVisit(f, f.name)
+      setTranscript(res.transcript)
+      setAudioInfo(`Transcribed ${res.segments} turns via ${res.provider === 'gemini' ? 'Gemini audio' : 'Gradium'}`)
+    } catch (e) {
+      setAudioErr((e as Error).message)
+    } finally {
+      setAudioState('idle')
+    }
+  }
+
+  const toggleRecord = async () => {
+    if (audioState === 'recording') return recorder.current?.stop()
+    setAudioErr(null)
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const chunks: Blob[] = []
+      const rec = new MediaRecorder(stream)
+      rec.ondataavailable = (e) => chunks.push(e.data)
+      rec.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop())
+        const name = rec.mimeType.includes('mp4') ? 'visit-recording.m4a' : 'visit-recording.webm'
+        const recorded = new File(chunks, name, { type: rec.mimeType || 'audio/webm' })
+        void handleAudioFile(recorded)
+      }
+      recorder.current = rec
+      rec.start()
+      setAudioState('recording')
+    } catch {
+      setAudioErr('No microphone access. Allow the microphone, or upload an audio file instead.')
+    }
+  }
+
   return (
     <Modal title="New site visit" onClose={onClose}>
       <div className="space-y-4 text-sm">
@@ -1530,7 +1577,7 @@ function NewVisit({
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="e.g. Müller, Lindenweg 4"
+            placeholder="e.g. Müller: 1982 detached home, PV + heat pump"
             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-[#1E4FD8]"
           />
         </label>
@@ -1589,9 +1636,75 @@ function NewVisit({
           )}
         </label>
 
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span className="font-semibold text-slate-800">Site-visit audio</span>
+              <span className="ml-2 text-xs text-slate-500">MP3, WAV, M4A, WebM — auto-diarised</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              {canTranscribe && (
+                <button
+                  type="button"
+                  onClick={toggleRecord}
+                  disabled={audioState === 'transcribing'}
+                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-50 ${
+                    audioState === 'recording' ? 'animate-pulse bg-rose-600' : 'bg-[#0B1A3C] hover:bg-[#1E4FD8]'
+                  }`}
+                >
+                  {audioState === 'recording' ? <><Square size={11} />Stop</> : <><Mic size={12} />Record</>}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => audioInput.current?.click()}
+                disabled={audioState !== 'idle'}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Upload audio
+              </button>
+              <input
+                ref={audioInput}
+                type="file"
+                accept="audio/*,.wav,.mp3,.m4a,.webm,.ogg"
+                hidden
+                onChange={(e) => {
+                  const f = e.target.files?.[0]
+                  e.target.value = ''
+                  if (f) void handleAudioFile(f)
+                }}
+              />
+            </div>
+          </div>
+          {audioState === 'transcribing' && (
+            <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-[#1E4FD8]">
+              <Loader2 size={12} className="animate-spin" />Transcribing speakers with Gemini audio…
+            </p>
+          )}
+          {audioFile && audioState === 'idle' && (
+            <div className="mt-1.5 flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700">
+              <span className="truncate">
+                {audioFile.name}
+                {audioInfo && <span className="ml-2 text-emerald-700">· {audioInfo}</span>}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setAudioFile(null)
+                  setAudioInfo(null)
+                }}
+                className="ml-2 text-slate-400 hover:text-slate-700"
+              >
+                <X size={13} />
+              </button>
+            </div>
+          )}
+          {audioErr && <p className="mt-1 text-xs text-rose-600">{audioErr}</p>}
+        </div>
+
         <label className="block">
           <span className="font-semibold text-slate-800">Conversation transcript</span>
-          <span className="ml-2 text-xs text-slate-500">“Speaker: text” lines or Reonic JSON</span>
+          <span className="ml-2 text-xs text-slate-500">auto-filled from audio, or paste “Speaker: text” / JSON</span>
           <textarea
             value={transcript}
             onChange={(e) => setTranscript(e.target.value)}
@@ -1603,7 +1716,11 @@ function NewVisit({
 
         <div className="flex justify-end gap-2">
           <Button onClick={onClose}>Cancel</Button>
-          <Button primary disabled={!files.length && !transcript.trim()} onClick={() => onCreate(title, transcript, files, selectedChecklist || undefined)}>
+          <Button
+            primary
+            disabled={audioState !== 'idle' || (!files.length && !transcript.trim() && !audioFile)}
+            onClick={() => onCreate(title, transcript, files, selectedChecklist || undefined, audioFile)}
+          >
             <Sparkles size={15} />Fill checklist
           </Button>
         </div>

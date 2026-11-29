@@ -1,4 +1,4 @@
-import { Camera, Check, CheckCircle2, QrCode, RotateCcw } from 'lucide-react'
+import { Camera, Check, CheckCircle2, Link2, RotateCcw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Evidence, Item, ItemAnswer } from './api'
 import { Button, Confidence, EvidenceChip, OPTIONAL, STATUS, StatusChip, StatusTick } from './ui'
@@ -169,7 +169,7 @@ export function FieldControl({
             disabled={busy}
             className="flex h-16 items-center gap-1.5 rounded-lg border border-blue-200 bg-[#EFF4FF] px-3 text-xs font-semibold text-[#1E4FD8] transition hover:bg-blue-100 disabled:opacity-60"
           >
-            <QrCode size={14} />
+            <Link2 size={14} />
             Ask homeowner
           </button>
         )}

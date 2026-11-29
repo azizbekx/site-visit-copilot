@@ -9,6 +9,7 @@ reonic-challenge/
 # local state
 runs/
 uploads/
+demo-assets/
 .venv/
 __pycache__/
 *.pyc

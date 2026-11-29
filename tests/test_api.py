@@ -329,3 +329,37 @@ def test_tavily_regulatory_guidance_lookup_cache_and_sanitization(client, tmp_pa
     assert second["cached"] is True and len(calls) == 1
     refreshed = client.post("/api/guidance", json={"code": "asbestos_suspect", "fresh": True}).json()
     assert refreshed["cached"] is False and len(calls) == 2
+
+
+def test_create_visit_from_audio_recording_and_playback(client, monkeypatch):
+    from copilot import voice
+
+    monkeypatch.setattr(
+        voice,
+        "transcribe_conversation",
+        lambda audio, filename="visit.wav": (
+            "[00:00] Consultant: Do you own the house?\n[00:06] Homeowner: Yes, we own it since 2010.",
+            "gemini",
+        ),
+    )
+
+    # 1. Pre-transcribe endpoint returns speaker-diarized transcript
+    tr = client.post("/api/transcribe-visit", files={"file": ("site.wav", b"RIFF....WAVEfmt ", "audio/wav")})
+    assert tr.status_code == 200
+    assert tr.json()["segments"] == 2 and tr.json()["provider"] == "gemini"
+
+    # 2. Creating a visit with audio auto-transcribes and exposes playable audio_url
+    made = client.post(
+        "/api/visits",
+        data={"title": "Baumann: audio-first visit", "checklist": "own"},
+        files={"audio": ("site.wav", b"RIFF....WAVEfmt ", "audio/wav")},
+    )
+    assert made.status_code == 200
+    body = made.json()
+    vid = body["visit"]["id"]
+    assert body["visit"]["audio_url"] == f"/api/visits/{vid}/audio"
+    assert len(body["visit"]["transcript"]) == 2
+    assert client.get(f"/api/visits/{vid}/audio").status_code == 200
+    cards = {v["id"]: v for v in client.get("/api/visits").json()}
+    assert cards[vid]["has_audio"] is True
+    assert client.delete(f"/api/visits/{vid}").json() == {"deleted": vid}

@@ -15,12 +15,13 @@ An installer's consultant visits a home, takes photos and talks to the homeowner
 | Any custom Reonic checklist (`POST /api/checklists` + bundled `wallbox_battery.json`) | Working zero-shot, including `conditionalAction` show/hide branches |
 | Reonic's provided transcripts (fictional, ~300 segments each) | Read by Gemini in parallel per checklist block (~30 s); every quote verified verbatim |
 | Photos and conversation read by Gemini (`gemini-3.5-flash`) | Working, with live SSE run stream and 2D bounding boxes (`box_2d`) on photo evidence and hazards |
-| Self-contained synthetic visits (`scripts/generate_examples.py`) | Working: 12 matched site-visit photos generated with Gemini Nano Banana 2.1 (`v07`, `v08`) so the repo runs end-to-end without Reonic's private pack |
-| Voice notes with Gradium speech-to-text | Working: record or upload, check the text, add it to the visit (~5 s to transcribe, ~7 s incremental checklist update) |
+| Self-contained original visits (`scripts/generate_records.py`) | Working: 5 complete directly editable visits (`Hartmann`, `Neumann`, `Weber`, `Richter`, `Krause`) with matched Gemini Nano Banana 2.1 photos and multi-speaker Gemini TTS audio recordings — no working copies needed |
+| Audio-first `+ New visit` & Gradium voice notes | Working: upload or record full site-visit audio (auto-diarised by Gemini audio + playable in the transcript drawer), or drop quick on-site voice notes via Gradium STT (~5 s to transcribe, ~7 s incremental checklist update) |
 | Spatial 3D house overview, board of visits, chat thread, Euro risk estimates | Working: board stage, parametric house profile, zone states and estimated cost at risk are derived deterministically from the reconciled checklist |
-| Unified homeowner follow-up link & QR code (`/request/{token}`) | Working: one mobile form for missing photos **and** missing questions; requested photos are verified against the target slot and marked "please check" on mismatch |
-| Offline test suite & frontend build | 56 pytest tests passing; TypeScript + Vite production build green |
+| Unified homeowner follow-up link (`/request/{token}`) | Working: one mobile form for missing photos **and** missing questions; requested photos are verified against the target slot and marked "please check" on mismatch |
+| Offline test suite & frontend build | 57 pytest tests passing; TypeScript + Vite production build green |
 | Aikido security scanning | Connected to GitHub. Resolved all 6 Aikido Python SCA alerts (2 Critical: `starlette`, `pillow`; 1 High: `python-multipart`; 3 Medium: `pytest`, `python-dotenv`, `pydantic`) by pinning exact patched versions in `requirements.txt`, plus upload hardening, ffmpeg pipe whitelist, decompression bomb guard, size limits, and security headers (`npm audit` and `pip-audit` clean) |
+| Tavily guidance on flagged hazards (`copilot/research.py`) | Working: each planner flag has a "guidance" box that runs a live Tavily search for the relevant German rule (TRGS 519 asbestos, VDE-AR-N 4100 meter cabinets, §14a EnWG) and shows the answer with cited sources; results are cached for 24 h |
 | ClickHouse storage, Vonage SMS | Not started (intentionally kept out of scope to keep the core pipeline reliable) |
 
 ## Results
@@ -38,7 +39,7 @@ Eleven complete test visits, **79 photos**, **44 planted traps** (`runs/evals/la
 | **Total (11 visits)** | **595 / 608 (97.9%)** | **43 / 44 (97.7%)** |
 
 Breakdown by check type:
-- **Evidence grounded:** `198 / 198` (100% — **zero** invented/ungrounded answers)
+- **Evidence grounded:** `198 / 198` (100% — every checked answer cites a quote that exists in the transcript or a photo; this measures grounding, the *Checklist items* row measures correctness)
 - **Photo slot sorting:** `75 / 75` (100%)
 - **False alarms avoided:** `36 / 36` (100%)
 - **Flags caught:** `40 / 41` (97.6%)
@@ -92,7 +93,7 @@ photos + transcript (+ Gradium voice notes) + any Reonic checklist
 | **Weber** (`v08_weber_wallbox_custom`) | `wallbox_battery` (custom Reonic JSON) | **Self-contained synthetic visit** (5 Gemini Nano Banana 2.1 photos): zero-shot custom `electricalOffer` checklist with `conditionalAction` hiding Heat Pump section when HP = No and unlocking Existing PV details when PV = Yes |
 
 ```bash
-.venv/bin/python -m pytest -q                 # 56 offline tests, no network
+.venv/bin/python -m pytest -q                 # 57 offline tests, no network
 .venv/bin/python -m evals.run                 # all 11 test visits through Gemini
 .venv/bin/python -m evals.run --provider fake # offline stand-in: tests the Python steps only
 ```
@@ -137,20 +138,21 @@ Voice notes need `ffmpeg` on the server. Without a Gemini key the app starts in 
 ### Data & images
 
 - **Reonic's provided pack** (photos, example checklist, transcripts) is **not committed** to this repository in accordance with the hackathon rule to use provided data only for the event. Place photos in `reonic-challenge/images/` and the checklist/transcripts in `reonic-challenge/provided/`, then run `python -m scripts.build_reonic_visits`.
+- **The five demo visits on the Board** (`Hartmann`, `Neumann`, `Weber`, `Richter`, `Krause`) are generated locally, not committed: run `.venv/bin/python -m scripts.generate_records` (needs `GEMINI_API_KEY`; creates photos, multi-speaker audio and the `demo-assets/` files, then runs the pipeline).
 - **Self-contained synthetic images** in `visits/v07_schneider_synthetic/photos/` and `visits/v08_weber_wallbox_custom/photos/` were **100% AI-generated by us** using Gemini (`scripts/generate_examples.py`, Nano Banana 2.1). No public stock or real-home photos are used. Anyone cloning the repository can run `v07` and `v08` out of the box.
 
 ## Layout
 
 ```
-copilot/         checklist model, Reonic adapter, pipeline steps, flag rules, house overview, voice, providers
+copilot/         checklist model, Reonic adapter, pipeline steps, flag rules, house overview, voice, Tavily guidance, providers
 data/            own checklist, Reonic overlay, bundled custom checklists (wallbox_battery.json), photo labels
 docs/            pitch deck (PITCH_DECK.md, pitch-deck.html) and 2-minute demo script (DEMO_SCRIPT.md)
 evals/           scorer and eval runner
 visits/          test visits (v01–v06 on Reonic photos; v07–v08 self-contained synthetic visits)
-scripts/         smoke test, synthetic photo generator, transcript probe, voice check, Reonic visit builder
+scripts/         smoke test, demo visit generator, synthetic photo generator, transcript probe, voice check, Reonic visit builder
 api.py           FastAPI app (SSE streaming, homeowner follow-up web form, serves built React app)
 web/             React + Vite + Tailwind front end (Board, 3D House Overview, Checklist, Scoreboard)
-tests/           56 offline unit and API tests
+tests/           57 offline unit and API tests
 ```
 
 ## Known limitations
@@ -171,4 +173,13 @@ tests/           56 offline unit and API tests
 
 ## Tools used
 
-Google Gemini (`gemini-3.5-flash` vision/extraction + Nano Banana 2.1 synthetic test generation), Gradium (speech-to-text), Aikido (security scanning), FastAPI, Pydantic, Pillow, httpx, ffmpeg, React, Vite, Tailwind CSS, lucide-react, pytest.
+**Partner technologies (4):**
+
+| Partner | Where it runs |
+|---|---|
+| **Google DeepMind (Gemini)** | Core path: `gemini-3.5-flash` reads every photo and the transcript (`copilot/providers/gemini.py`); Nano Banana 2.1 and Gemini TTS generate the test and demo visits |
+| **Gradium** | Speech-to-text for on-site voice notes (`copilot/voice.py`) |
+| **Tavily** | Live, cited regulatory guidance for each flagged hazard (`copilot/research.py`, `POST /api/guidance`) |
+| **Aikido** | Security scanning of this repository; all reported dependency alerts fixed |
+
+**Frameworks and libraries:** FastAPI, Pydantic, Pillow, httpx, ffmpeg, React, Vite, Tailwind CSS, lucide-react, pytest.

@@ -101,11 +101,19 @@ def _provider(name: str | None):
         raise HTTPException(400, str(e))
 
 
+def _photo_url(visit_id: str, photo) -> str:
+    p = Path(photo.path)
+    v = int(p.stat().st_mtime) if p.exists() else 0
+    return f"/api/visits/{visit_id}/photos/{photo.id}?v={v}"
+
+
 def _public_visit(visit: Visit) -> dict:
+    has_audio = bool(visit.audio_path and Path(visit.audio_path).exists())
     return {
         "id": visit.id, "title": visit.title, "description": visit.description, "kind": visit.kind,
-        "photos": [{"id": p.id, "added_later": p.added_later, "url": f"/api/visits/{visit.id}/photos/{p.id}"} for p in visit.photos],
+        "photos": [{"id": p.id, "added_later": p.added_later, "url": _photo_url(visit.id, p)} for p in visit.photos],
         "transcript": [s.model_dump() for s in visit.transcript],
+        "audio_url": f"/api/visits/{visit.id}/audio" if has_audio else None,
         "traps": visit.traps, "checklist": visit.checklist,
     }
 
@@ -224,6 +232,7 @@ def visits() -> list[dict]:
         out.append({
             "id": v.id, "title": v.title, "description": v.description, "kind": v.kind, "checklist": v.checklist,
             "photos": len(v.photos), "segments": len(v.transcript), "traps": len(v.traps),
+            "has_audio": bool(v.audio_path and Path(v.audio_path).exists()),
             "has_result": r is not None, "provider": r.provider if r else None, "status_counts": counts,
             "high_flags": sum(1 for f in r.flags if f.level == "high") if r else 0,
             "source_id": source, **ov,
@@ -331,15 +340,31 @@ def run_stream(visit_id: str, provider: str | None = None, fresh: bool = False):
 @app.post("/api/visits")
 async def create(title: str = Form(""), transcript: str = Form(""), provider: str | None = Form(None),
                  checklist: str | None = Form(None),
-                 files: list[UploadFile] = File(default=[])) -> dict:
+                 files: list[UploadFile] = File(default=[]),
+                 audio: UploadFile | None = File(default=None)) -> dict:
     _limit(title, MAX_TITLE, "title")
     _limit(transcript, MAX_TRANSCRIPT, "transcript")
     if checklist and checklist not in cl.available():
         raise HTTPException(400, f"unknown checklist '{checklist}'")
     uploads = await _read_uploads(files)
+    audio_tuple: tuple[str, bytes] | None = None
+    if audio is not None and (audio.filename or "").strip():
+        audio_name = Path(audio.filename).name
+        if Path(audio_name).suffix.lower() not in store.AUDIO_EXT:
+            raise HTTPException(400, f"{audio_name}: not a supported audio type")
+        audio_bytes = await audio.read(voice.MAX_AUDIO_BYTES + 1)
+        if len(audio_bytes) > voice.MAX_AUDIO_BYTES:
+            raise HTTPException(413, "recording is larger than 25 MB")
+        if audio_bytes:
+            audio_tuple = (audio_name, audio_bytes)
+            if not transcript.strip():
+                try:
+                    transcript, _ = voice.transcribe_conversation(audio_bytes, filename=audio_name)
+                except voice.VoiceError as e:
+                    raise HTTPException(502, str(e))
     if not uploads and not transcript.strip():
-        raise HTTPException(400, "add at least one photo or a transcript")
-    visit = store.create_visit(title, uploads, transcript, checklist=checklist)
+        raise HTTPException(400, "add at least one photo, an audio recording, or a transcript")
+    visit = store.create_visit(title, uploads, transcript, checklist=checklist, audio=audio_tuple)
     return _payload(visit, _run(visit, provider))
 
 
@@ -389,9 +414,23 @@ async def transcribe(file: UploadFile = File(...)) -> dict:
     if len(audio) > voice.MAX_AUDIO_BYTES:
         raise HTTPException(413, "recording is larger than 25 MB")
     try:
-        return {"text": voice.transcribe(audio)}
+        return {"text": voice.transcribe(audio, filename=file.filename or "note.webm")}
     except voice.VoiceError as e:
         raise HTTPException(502, str(e))
+
+
+@app.post("/api/transcribe-visit")
+async def transcribe_visit(file: UploadFile = File(...)) -> dict:
+    """Speaker-diarized transcription of a site-visit recording (Gemini multimodal audio, Gradium fallback)."""
+    audio = await file.read(voice.MAX_AUDIO_BYTES + 1)
+    if len(audio) > voice.MAX_AUDIO_BYTES:
+        raise HTTPException(413, "recording is larger than 25 MB")
+    name = Path(file.filename or "visit.wav").name
+    try:
+        transcript, prov = voice.transcribe_conversation(audio, filename=name)
+    except voice.VoiceError as e:
+        raise HTTPException(502, str(e))
+    return {"transcript": transcript, "segments": len(store.parse_transcript(transcript)), "provider": prov}
 
 
 class Correction(BaseModel):
@@ -422,14 +461,15 @@ def export(visit_id: str) -> dict:
     """The filled checklist keyed by Reonic's own item and part ids."""
     visit = _visit(visit_id)
     checklist = _checklist(visit)
-    if checklist.name != "reonic" and not checklist.name.startswith("custom_"):
+    has_reonic_ids = checklist.name == "reonic" or checklist.name.startswith("custom_") or any(i.source_id for i in checklist.items())
+    if not has_reonic_ids:
         raise HTTPException(400, "export is for visits on a Reonic checklist")
     result = _result(visit)
     return {"checklist": checklist.id, "visit": visit.id, "items": reonic.export(checklist, result.items),
             "flags": [f.model_dump(exclude_none=True) for f in result.flags]}
 
 
-# --- Live homeowner photo request loop (QR / shareable mobile upload link) ---
+# --- Live homeowner photo request loop (shareable mobile upload link) ---
 
 
 
@@ -517,7 +557,7 @@ def _sync_request_status(req: dict) -> None:
 
 @app.post("/api/visits/{visit_id}/request-photo")
 def create_photo_request(visit_id: str, body: PhotoRequestBody, request: Request) -> dict:
-    """Create one unified upload & follow-up link/QR for one or many missing items."""
+    """Create one unified upload & follow-up link for one or many missing items."""
     visit = _visit(visit_id)
     if visit.kind == "test":
         # create a working copy upfront so the test visit remains immutable while the live demo updates it
@@ -571,16 +611,6 @@ def get_photo_request(token: str) -> dict:
     if not req:
         raise HTTPException(404, "photo request not found")
     return req
-
-
-@app.get("/api/request/{token}/qr.svg")
-def get_photo_request_qr(token: str):
-    from copilot import qr
-    req = state.get_request(token)
-    if not req:
-        raise HTTPException(404, "photo request not found")
-    return Response(qr.to_svg(req["lan_url"]), media_type="image/svg+xml",
-                    headers={"Cache-Control": "no-store"})
 
 
 @app.get("/request/{token}", response_class=HTMLResponse)
@@ -895,8 +925,18 @@ def photo(visit_id: str, photo_id: str, w: int | None = None):
     if w:
         width = max(64, min(w, 2000))
         return Response(_thumbnail(p.path, width, Path(p.path).stat().st_mtime), media_type="image/jpeg",
-                        headers={"Cache-Control": "private, max-age=3600"})
-    return FileResponse(p.path)
+                        headers={"Cache-Control": "no-cache"})
+    return FileResponse(p.path, headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/api/visits/{visit_id}/audio")
+def visit_audio(visit_id: str):
+    visit = _visit(visit_id)
+    if not visit.audio_path or not Path(visit.audio_path).exists():
+        raise HTTPException(404, "audio recording not found")
+    p = Path(visit.audio_path)
+    media = voice.AUDIO_MIME.get(p.suffix.lower(), "audio/wav")
+    return FileResponse(p, media_type=media)
 
 
 @app.get("/api/evals")

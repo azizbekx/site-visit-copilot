@@ -58,7 +58,7 @@ export interface Result {
 }
 export interface Photo { id: string; url: string; added_later: boolean }
 export interface Segment { idx: number; speaker: string; start: string | null; text: string }
-export interface Visit { id: string; title: string; description: string; kind: 'test' | 'upload'; checklist: string; photos: Photo[]; transcript: Segment[]; traps: { label: string }[] }
+export interface Visit { id: string; title: string; description: string; kind: 'test' | 'upload'; checklist: string; photos: Photo[]; transcript: Segment[]; audio_url?: string | null; traps: { label: string }[] }
 export interface ScoreRow { kind: string; ref: string; label: string; expected: unknown; got: unknown; ok: boolean }
 export interface Score { visit_id: string; title: string; provider: string; passed: number; total: number; rows: ScoreRow[]; photos_present: number }
 export type ZoneId = 'roof' | 'facade' | 'electrical' | 'heating' | 'outdoor' | 'documents'
@@ -114,6 +114,7 @@ export interface VisitSummary extends OverviewBase {
   zones: { id: ZoneId; label: string; state: ZoneState; hazard: Flag['level'] | null }[]
   source_id: string | null
   id: string; title: string; description: string; kind: 'test' | 'upload'; photos: number; segments: number; traps: number
+  has_audio?: boolean
   checklist: string; has_result: boolean; provider: string | null; status_counts: Record<string, number>; high_flags: number
 }
 export interface Item { id: string; type: string; label: string; options: string[]; required: boolean; hint: string | null; computed: string | null; description: string | null; group: string | null }
@@ -240,12 +241,13 @@ export const api = {
     files.forEach((f) => fd.append('files', f))
     return call<Payload>(`/api/visits/${id}/photos`, { method: 'POST', body: fd })
   },
-  create: (title: string, transcript: string, files: File[], checklist?: string) => {
+  create: (title: string, transcript: string, files: File[], checklist?: string, audio?: File | null) => {
     const fd = new FormData()
     fd.append('title', title)
     fd.append('transcript', transcript)
     if (checklist) fd.append('checklist', checklist)
     files.forEach((f) => fd.append('files', f))
+    if (audio) fd.append('audio', audio, audio.name)
     return call<Payload>('/api/visits', { method: 'POST', body: fd })
   },
   requestPhoto: (visitId: string, item_id: string, slot_label: string) =>
@@ -257,6 +259,11 @@ export const api = {
     const fd = new FormData()
     fd.append('file', audio, name)
     return call<{ text: string }>('/api/transcribe', { method: 'POST', body: fd })
+  },
+  transcribeVisit: (audio: Blob, name = 'visit.wav') => {
+    const fd = new FormData()
+    fd.append('file', audio, name)
+    return call<{ transcript: string; segments: number; provider: string }>('/api/transcribe-visit', { method: 'POST', body: fd })
   },
   guidance: (body: { code?: string; query?: string; context?: string; fresh?: boolean }) =>
     call<GuidanceResult>('/api/guidance', json('POST', body)),

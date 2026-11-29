@@ -22,6 +22,7 @@ UPLOAD_DIR = ROOT / "uploads"
 RUNS_DIR = ROOT / "runs"
 PROVIDED_IMAGES = ROOT / "reonic-challenge" / "images"
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp"}
+AUDIO_EXT = {".wav", ".mp3", ".m4a", ".webm", ".ogg", ".mp4"}
 
 LINE_RE = re.compile(r"^\s*(?:\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s*)?([^:\[\]]{1,40}):\s*(.+)$")
 
@@ -142,12 +143,28 @@ def _store_photo(visit: Visit, filename: str, data: bytes, added_later: bool = F
     return photo
 
 
-def create_visit(title: str, files: list[tuple[str, bytes]], transcript_raw: str, checklist: str | None = None) -> Visit:
-    visit = Visit(id=f"u{uuid.uuid4().hex[:8]}", title=title or "New site visit", kind="upload",
+def store_audio(visit: Visit, filename: str, data: bytes) -> str:
+    ext = Path(filename).suffix.lower()
+    if ext not in AUDIO_EXT:
+        raise ValueError(f"not a supported audio file: {filename}")
+    folder = UPLOAD_DIR / visit.id
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"audio{ext}"
+    path.write_bytes(data)
+    visit.audio_path = str(path)
+    return visit.audio_path
+
+
+def create_visit(title: str, files: list[tuple[str, bytes]], transcript_raw: str, checklist: str | None = None,
+                 audio: tuple[str, bytes] | None = None, description: str = "", visit_id: str | None = None) -> Visit:
+    vid = visit_id if (visit_id and re.fullmatch(r"[A-Za-z0-9_-]{2,64}", visit_id)) else f"u{uuid.uuid4().hex[:8]}"
+    visit = Visit(id=vid, title=title or "New site visit", description=description, kind="upload",
                   checklist=checklist or cl.default_name(),
                   transcript=parse_transcript(transcript_raw) if transcript_raw.strip() else [])
     for name, data in files:
         _store_photo(visit, name, data)
+    if audio:
+        store_audio(visit, audio[0], audio[1])
     _save_upload(visit)
     return visit
 
@@ -210,6 +227,6 @@ def load_result(visit_id: str, fingerprint: str | None = None) -> VisitResult | 
 
 
 def delete_visit(visit_id: str) -> None:
-    if (UPLOAD_DIR / visit_id).exists() and re.fullmatch(r"u[0-9a-f]{8}", visit_id):
+    if re.fullmatch(r"[A-Za-z0-9_-]+", visit_id) and (UPLOAD_DIR / visit_id).exists():
         shutil.rmtree(UPLOAD_DIR / visit_id)
         (RUNS_DIR / f"{visit_id}.json").unlink(missing_ok=True)

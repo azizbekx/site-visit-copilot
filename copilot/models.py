@@ -133,6 +133,7 @@ class Visit(BaseModel):
     kind: Literal["test", "upload"] = "test"
     checklist: str = "own"  # which checklist this visit fills: "own" or "reonic"
     source_id: str | None = None  # a working copy remembers the test visit it was made from
+    audio_path: str | None = None  # optional original site-visit audio recording
     photos: list[Photo] = Field(default_factory=list)
     transcript: list[Segment] = Field(default_factory=list)
     # test visits only

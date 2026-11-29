@@ -1,9 +1,9 @@
-import { AlertTriangle, Camera, Check, CheckCircle2, CircleHelp, Clock, RotateCcw, Scale, Sparkles, Undo2 } from 'lucide-react'
+import { AlertTriangle, Camera, Check, CheckCircle2, CircleHelp, Clock, RotateCcw, Scale, Sparkles, Undo2, Volume2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { CardIssue, Stage, VisitSummary } from './api'
 import { ZONE_TONE } from './House'
 
-type BoardFilter = 'all' | 'reonic' | 'sample' | 'uploads'
+type BoardFilter = 'all' | 'reonic' | 'custom'
 
 const COLUMNS: { id: Stage; title: string; hint: string; accent: string }[] = [
   { id: 'new', title: 'To analyse', hint: 'Not read yet', accent: 'bg-slate-400' },
@@ -106,10 +106,18 @@ function Card({
 
       <div className="flex items-center gap-1.5 border-t border-slate-100 px-3.5 py-1.5 text-[11px] text-slate-500">
         <span>{v.photos} photos</span>
+        {v.has_audio && (
+          <span className="inline-flex items-center gap-0.5 rounded bg-sky-50 px-1.5 font-medium text-sky-700" title="Includes site-visit audio recording">
+            <Volume2 size={10} />Audio
+          </span>
+        )}
         {v.checklist === 'reonic' && <span className="rounded bg-blue-50 px-1.5 font-medium text-[#1E4FD8]">Reonic</span>}
-        {v.checklist.startsWith('custom_') && <span className="rounded bg-indigo-50 px-1.5 font-medium text-indigo-700">Custom</span>}
+        {(v.checklist === 'wallbox_battery' || v.checklist.startsWith('custom_')) && (
+          <span className="rounded bg-indigo-50 px-1.5 font-medium text-indigo-700">
+            {v.checklist === 'wallbox_battery' ? 'Wallbox & Battery' : 'Custom'}
+          </span>
+        )}
         {v.id.includes('held_out') && <span className="rounded bg-indigo-50 px-1.5 font-semibold text-indigo-700">Held-out</span>}
-        {v.kind === 'upload' && v.source_id && <span className="rounded bg-slate-100 px-1.5 font-medium text-slate-600">Copy</span>}
         <span className="ml-auto">
           {v.stage === 'ready' && (
             <button
@@ -154,19 +162,18 @@ export default function Board({
 }) {
   const [filter, setFilter] = useState<BoardFilter>('all')
 
-  // One card per home: a sample visit that has a working copy is represented by the copy
-  const copied = new Set(visits.map((v) => v.source_id).filter(Boolean))
-  const allCards = visits.filter((v) => !copied.has(v.id))
+  // Show real editable visits on the board (benchmark fixtures live in Validation).
+  // Fall back to all visits only if no customer visits exist yet.
+  const customerVisits = visits.filter((v) => v.kind === 'upload')
+  const allCards = customerVisits.length > 0 ? customerVisits : visits
   const counts: Record<BoardFilter, number> = {
     all: allCards.length,
     reonic: allCards.filter((v) => v.checklist === 'reonic').length,
-    sample: allCards.filter((v) => v.checklist !== 'reonic' && v.kind === 'test').length,
-    uploads: allCards.filter((v) => v.kind === 'upload').length,
+    custom: allCards.filter((v) => v.checklist !== 'reonic').length,
   }
   const cards = allCards.filter((v) => {
     if (filter === 'reonic') return v.checklist === 'reonic'
-    if (filter === 'sample') return v.checklist !== 'reonic' && v.kind === 'test'
-    if (filter === 'uploads') return v.kind === 'upload'
+    if (filter === 'custom') return v.checklist !== 'reonic'
     return true
   })
   const columns = COLUMNS.filter((c) => c.id !== 'new' || cards.some((v) => v.stage === 'new'))
@@ -176,10 +183,9 @@ export default function Board({
       <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-4">
         <div className="flex items-center gap-1 text-xs">
           {([
-            ['all', 'All'],
+            ['all', 'All visits'],
             ['reonic', 'Reonic checklist'],
-            ['sample', 'Trap tests'],
-            ['uploads', 'Working copies'],
+            ['custom', 'Custom checklists'],
           ] as [BoardFilter, string][]).map(([id, lbl]) => (
             <button
               key={id}

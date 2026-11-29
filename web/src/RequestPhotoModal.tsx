@@ -4,10 +4,10 @@ import {
   CheckCircle2,
   Copy,
   ExternalLink,
+  Link2,
   Loader2,
   MessageSquareText,
   Send,
-  Smartphone,
   Sparkles,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -47,6 +47,7 @@ export function RequestPhotoModal({
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const [copiedLink, setCopiedLink] = useState(false)
   const prevDoneCountRef = useRef(0)
 
   const itemsState = useMemo(() => {
@@ -132,6 +133,13 @@ export function RequestPhotoModal({
     await navigator.clipboard.writeText(request.message)
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
+  }
+
+  const copyLink = async () => {
+    if (!request) return
+    await navigator.clipboard.writeText(request.lan_url)
+    setCopiedLink(true)
+    setTimeout(() => setCopiedLink(false), 2000)
   }
 
   const photoItems = missingItems.filter((m) => m.kind === 'photo')
@@ -294,7 +302,7 @@ export function RequestPhotoModal({
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
             <span className="text-xs text-slate-500">
-              {selectedIds.length} item{selectedIds.length === 1 ? '' : 's'} will be combined into 1 mobile link &amp; QR code.
+              {selectedIds.length} item{selectedIds.length === 1 ? '' : 's'} will be combined into 1 mobile follow-up link.
             </span>
             <div className="flex items-center gap-2">
               <Button onClick={onClose}>Cancel</Button>
@@ -326,91 +334,106 @@ export function RequestPhotoModal({
           </p>
         </div>
       ) : (
-        /* PHASE 2: Share single QR/link & watch live per-item updates */
-        <div className="grid gap-6 md:grid-cols-[240px_minmax(0,1fr)]">
-          <div className="flex flex-col items-center rounded-xl border border-slate-200 bg-[#F4F7FB] p-4 text-center">
-            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
-              <img
-                src={`/api/request/${request.token}/qr.svg`}
-                alt="QR code for homeowner follow-up form"
-                className="h-44 w-44"
-              />
+        /* PHASE 2: Share single link & watch live per-item updates */
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900 ring-1 ring-amber-200 ring-inset">
+              <Loader2 size={12} className="animate-spin text-amber-600" />
+              Waiting on homeowner ({doneCount}/{itemsState.length} received)
             </div>
-            <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#0B1A3C]">
-              <Smartphone size={14} className="text-[#1E4FD8]" />
-              Scan on phone to test live
-            </div>
-            <p className="mt-1 text-[11px] text-slate-500">
-              Every photo or answer submitted on mobile updates this visit in real time.
-            </p>
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700">
+              <Sparkles size={12} />1 link for all missing items · updates live
+            </span>
           </div>
 
-          <div className="flex flex-col justify-between space-y-4">
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900 ring-1 ring-amber-200 ring-inset">
-                  <Loader2 size={12} className="animate-spin text-amber-600" />
-                  Waiting on homeowner ({doneCount}/{itemsState.length} received)
-                </div>
-                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700">
-                  <Sparkles size={12} />1 link for all missing items
-                </span>
-              </div>
-
-              {/* Live per-item progress chips */}
-              <div className="space-y-1.5">
-                {itemsState.map((it) => {
-                  const done = it.status === 'uploaded' || it.status === 'answered'
-                  return (
-                    <div
-                      key={it.item_id}
-                      className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
-                        done
-                          ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900'
-                          : 'border-slate-200 bg-white text-slate-700'
-                      }`}
-                    >
-                      <div className="flex min-w-0 items-center gap-2">
-                        {done ? (
-                          <CheckCircle2 size={14} className="shrink-0 text-emerald-600" />
-                        ) : it.kind === 'photo' ? (
-                          <Camera size={13} className="shrink-0 text-amber-600" />
-                        ) : (
-                          <MessageSquareText size={13} className="shrink-0 text-[#1E4FD8]" />
-                        )}
-                        <span className="truncate font-semibold">{it.label}</span>
-                      </div>
-                      <span className={`shrink-0 text-[11px] font-semibold ${done ? 'text-emerald-700' : 'text-slate-400'}`}>
-                        {done
-                          ? it.photo_id
-                            ? `Received (${it.photo_id})`
-                            : `Answered`
-                          : 'Waiting…'}
-                      </span>
-                    </div>
-                  )
-                })}
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs whitespace-pre-wrap text-slate-800">
-                {request.message}
+          {/* Direct shareable link card */}
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-blue-200/80 bg-[#EFF4FF]/60 p-3">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1E4FD8] text-white">
+                <Link2 size={15} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="text-[11px] font-semibold text-[#0B1A3C]">Shareable homeowner link</div>
+                <a
+                  href={request.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block truncate font-mono text-xs text-[#1E4FD8] hover:underline"
+                >
+                  {request.lan_url}
+                </a>
               </div>
             </div>
-
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <Button primary onClick={copyMessage}>
-                {copied ? <><Check size={15} />Copied message</> : <><Copy size={15} />Copy WhatsApp / SMS</>}
-              </Button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={copyLink}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1E4FD8] transition hover:bg-blue-50"
+              >
+                {copiedLink ? <><Check size={13} />Copied link</> : <><Copy size={13} />Copy link</>}
+              </button>
               <a
                 href={request.url}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B1A3C] px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#1E4FD8]"
               >
-                <ExternalLink size={14} />Open mobile form
+                <ExternalLink size={13} />Open form
               </a>
-              <span className="ml-auto font-mono text-[11px] text-slate-400">{request.lan_url}</span>
             </div>
+          </div>
+
+          {/* Live per-item progress chips */}
+          <div className="space-y-1.5">
+            {itemsState.map((it) => {
+              const done = it.status === 'uploaded' || it.status === 'answered'
+              return (
+                <div
+                  key={it.item_id}
+                  className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
+                    done
+                      ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900'
+                      : 'border-slate-200 bg-white text-slate-700'
+                  }`}
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    {done ? (
+                      <CheckCircle2 size={14} className="shrink-0 text-emerald-600" />
+                    ) : it.kind === 'photo' ? (
+                      <Camera size={13} className="shrink-0 text-amber-600" />
+                    ) : (
+                      <MessageSquareText size={13} className="shrink-0 text-[#1E4FD8]" />
+                    )}
+                    <span className="truncate font-semibold">{it.label}</span>
+                  </div>
+                  <span className={`shrink-0 text-[11px] font-semibold ${done ? 'text-emerald-700' : 'text-slate-400'}`}>
+                    {done
+                      ? it.photo_id
+                        ? `Received (${it.photo_id})`
+                        : `Answered`
+                      : 'Waiting…'}
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+              Ready-to-send message
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs whitespace-pre-wrap text-slate-800">
+              {request.message}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+            <span className="text-[11px] text-slate-500">
+              Every photo or answer submitted updates this visit automatically.
+            </span>
+            <Button primary onClick={copyMessage}>
+              {copied ? <><Check size={15} />Copied message</> : <><Copy size={15} />Copy WhatsApp / SMS</>}
+            </Button>
           </div>
         </div>
       )}

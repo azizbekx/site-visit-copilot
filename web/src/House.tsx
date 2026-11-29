@@ -1,4 +1,4 @@
-import { AlertTriangle, ChevronRight, QrCode, X } from 'lucide-react'
+import { AlertTriangle, ChevronRight, Link2, X } from 'lucide-react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import type { HouseProfile, Item, ItemAnswer, ZoneId, ZoneReport, ZoneState } from './api'
 import { shown, StatusChip } from './ui'
@@ -947,7 +947,7 @@ export function ZonePanel({
                         {item.type === 'Image' && answer.status === 'missing' && (
                           <button onClick={() => onRequestPhoto(item.id, item.label)} title="Ask the homeowner for this photo" aria-label={`Ask the homeowner for: ${item.label}`}
                             className="shrink-0 rounded-lg border border-slate-200 p-1.5 text-[#1E4FD8] hover:border-[#1E4FD8] hover:bg-blue-50">
-                            <QrCode size={13} />
+                            <Link2 size={13} />
                           </button>
                         )}
                       </li>
