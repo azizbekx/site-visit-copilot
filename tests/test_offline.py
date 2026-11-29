@@ -347,3 +347,109 @@ def test_requested_photo_is_filed_under_its_slot_and_checked_when_unrecognised()
     # a request for something that is not a photo slot changes nothing
     odd = Photo(id="P10", path="/x", original_name="x.jpg", requested_slot="roof_tile_type")
     assert bind_requested_slot(CHECKLIST, odd, PhotoReading(photo_id="P10")).slots == []
+
+
+def test_house_profile_adapts_to_visit_evidence():
+    from copilot import overview
+    from copilot.flags import build_flags
+    from copilot.models import VisitResult
+
+    blank = overview.house_profile(CHECKLIST, None)
+    assert blank["derived"] is False and blank["roof_type"] == "gable" and blank["traits"] == []
+
+    # Flat gravel roof + oil heating + no hot water tank + old meter + close neighbour
+    photos = [
+        PhotoReading(photo_id="P01", slots=["photos_roof_surfaces"], description="Flat gravel roof with a vent pipe and hatch"),
+        PhotoReading(photo_id="P02", slots=["photos_heating_system"], description="Oil boiler with orange burner and tanks",
+                     observations=[Observation(item_id="current_heating", values=["Oil"], confidence=0.95, evidence=Evidence(type="photo", photo_id="P02"))]),
+        PhotoReading(photo_id="P03", slots=["photos_meter_cabinet"], description="Old wooden board with Ferraris meter and screw-in fuses",
+                     observations=[Observation(item_id="meter_type", values=["Analogue (Ferraris)"], confidence=0.95, evidence=Evidence(type="photo", photo_id="P03"))]),
+        PhotoReading(photo_id="P04", slots=["photos_hp_location"], description="Narrow passage between two houses",
+                     observations=[Observation(item_id="hp_distance_neighbours", values=["<5 m"], confidence=0.9, evidence=Evidence(type="photo", photo_id="P04"))]),
+    ]
+    tr = TranscriptReading(statements=[said("hot_water_supply", "Instantaneous water heater")])
+    items = reconcile(CHECKLIST, photos, tr)
+    res = VisitResult(visit_id="flat_oil", provider="fake", checklist_id=CHECKLIST.id, created_at="", items=items,
+                      flags=build_flags(CHECKLIST, items, photos, tr), photos=photos, transcript=tr)
+    hp = overview.house_profile(CHECKLIST, res)
+    assert hp["derived"] is True
+    assert hp["roof_type"] == "flat" and hp["roof_pitch"] == 0 and hp["roof_material"] == "flat_gravel"
+    assert hp["heating_type"] == "oil" and hp["has_hot_water_tank"] is False
+    assert hp["meter_style"] == "old" and hp["close_neighbour"] is True
+
+
+@needs_photos
+def test_house_profile_distinguishes_real_test_visits():
+    from copilot import overview
+
+    v01 = run_visit(get_visit("v01_asbestos_old_cabinet"), CHECKLIST, FakeProvider())
+    p01 = overview.house_profile(CHECKLIST, v01)
+    assert p01["roof_material"] == "corrugated" and p01["meter_style"] == "old"
+
+    v04 = run_visit(get_visit("v04_listed_building"), CHECKLIST, FakeProvider())
+    p04 = overview.house_profile(CHECKLIST, v04)
+    assert p04["building_style"] == "half_timbered" and p04["roof_material"] == "beaver_tail"
+    assert "damage" in p04["roof_features"] and p04["has_hot_water_tank"] is False
+
+    v05 = run_visit(get_visit("v05_forgotten_collectors"), CHECKLIST, FakeProvider())
+    p05 = overview.house_profile(CHECKLIST, v05)
+    assert "solar_thermal" in p05["roof_features"]
+    assert p05["feature_sources"]["solar_thermal"] == "conflict"
+    assert "wallbox" in p05["facade_features"] and "conservatory" in p05["facade_features"]
+    assert p05["feature_sources"]["wallbox"] == "photo"
+    assert p05["meter_style"] == "modern" and p05["heating_type"] == "gas_wall"
+
+
+
+
+def test_house_profile_takes_the_last_stated_roof_pitch():
+    """A free-text answer keeps statements in spoken order ("40 degrees; 35 degrees"): the later figure is the correction."""
+    from copilot import overview
+    from copilot.models import ItemAnswer, VisitResult
+
+    ans = ItemAnswer(item_id="roof_pitch", type="Freetext", value="40 degrees; 35 degrees", status="filled", confidence=1.0,
+                     evidence=[Evidence(type="transcript", segment=188, quote="forty degrees, I think"),
+                               Evidence(type="transcript", segment=286, quote="Thirty-five degrees. Not forty.")])
+    res = VisitResult(visit_id="pitch", provider="fake", checklist_id=CHECKLIST.id, created_at="", items={"roof_pitch": ans},
+                      flags=[], photos=[], transcript=TranscriptReading())
+    hp = overview.house_profile(CHECKLIST, res)
+    assert hp["roof_pitch"] == 35
+    assert "35° roof" in hp["traits"] and "40° roof" not in hp["traits"]
+
+
+def test_house_profile_places_unphotographed_dormer_on_far_side_and_skips_balcony_pv_on_roof():
+    """A plug-in balcony kit is not a rooftop PV array, and a dormer absent from the solar roof photo goes on the far slope."""
+    from copilot import overview
+    from copilot.models import Finding, Flag, ItemAnswer, VisitResult
+
+    photos = [
+        PhotoReading(
+            photo_id="P03",
+            slots=["roof_surfaces_to_cover", "solar_thermal_photo"],
+            description="Pitched tiled roof with two solar thermal collectors.",
+            findings=[Finding(code="existing_solar_thermal", confidence=0.95, detail="Two solar thermal collectors")],
+        ),
+    ]
+    items = {
+        "existing_pv_system": ItemAnswer(
+            item_id="existing_pv_system", type="Radio", value="Yes", status="filled", confidence=0.95,
+            evidence=[Evidence(type="transcript", segment=84, quote="Well, Jonas has that plug-in thing on his balcony. Up top.")],
+        ),
+        "solar_thermal_system": ItemAnswer(
+            item_id="solar_thermal_system", type="Radio", value="Yes", status="filled", confidence=0.95,
+            evidence=[Evidence(type="photo", photo_id="P03")],
+        ),
+        "roof_pitch": ItemAnswer(
+            item_id="roof_pitch", type="Freetext", value="40 degrees on main roof, flatter on dormers", status="filled", confidence=0.95,
+            evidence=[Evidence(type="transcript", segment=63, quote="Forty on the main roof. The dormers are flatter.")],
+        ),
+    }
+    res = VisitResult(visit_id="fischer_like", provider="fake", checklist_id=CHECKLIST.id, created_at="", items=items,
+                      flags=[Flag(code="existing_solar_thermal", level="medium", text="Solar thermal"),
+                             Flag(code="existing_pv", level="medium", text="Existing PV")],
+                      photos=photos, transcript=TranscriptReading())
+    hp = overview.house_profile(CHECKLIST, res)
+    assert "pv" not in hp["roof_features"]
+    assert "solar_thermal" in hp["roof_features"]
+    assert "dormer" in hp["roof_features"] and "dormer" in hp["roof_far_side"]
+    assert "Balcony PV" in hp["traits"] and "Existing PV" not in hp["traits"]

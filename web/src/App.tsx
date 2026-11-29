@@ -1,6 +1,5 @@
 import {
   Activity,
-  ArrowLeft,
   ArrowRight,
   Camera,
   Check,
@@ -9,16 +8,14 @@ import {
   Copy,
   FileJson,
   FileUp,
-  Filter,
-  FlaskConical,
   Home,
   ImagePlus,
-  Info,
   Loader2,
   MessageCircle,
   Mic,
   MoreHorizontal,
   Play,
+  Plus,
   QrCode,
   RotateCcw,
   Sparkles,
@@ -39,7 +36,6 @@ import {
   type ChecklistMeta,
   type Evidence,
   type EvalSummary,
-  type Flag,
   type Item,
   type Payload,
   type PhotoReading,
@@ -63,35 +59,6 @@ interface LiveProgress {
   transcriptDetail: string
   reconcileDone: boolean
 }
-
-const EURO_RISK: Record<string, [number, number]> = {
-  old_meter_cabinet: [2500, 4500],
-  asbestos_suspect: [1500, 4000],
-  no_hot_water_tank: [1200, 2000],
-  existing_solar_thermal: [800, 1500],
-  difficult_access: [600, 1800],
-  roof_damage: [500, 1500],
-}
-
-function estimateImpact(flags: Flag[], filledCount: number) {
-  let minEur = 0
-  let maxEur = 0
-  let secondVisitAvoided = false
-  for (const f of flags) {
-    if (EURO_RISK[f.code]) {
-      minEur += EURO_RISK[f.code][0]
-      maxEur += EURO_RISK[f.code][1]
-    } else if (f.code.startsWith('missing_photo:') && !secondVisitAvoided) {
-      minEur += 250
-      maxEur += 400
-      secondVisitAvoided = true
-    }
-  }
-  const minutesSaved = Math.max(5, Math.round(filledCount * 0.65))
-  return { minEur, maxEur, minutesSaved }
-}
-
-const fmtEur = (n: number) => (n >= 1000 ? `€${(n / 1000).toFixed(1).replace(/\.0$/, '')}k` : `€${n}`)
 
 export default function App() {
   const [status, setStatus] = useState<AppStatus | null>(null)
@@ -328,7 +295,6 @@ export default function App() {
     const missingInfoFlags = flags.filter((f) => f.code.startsWith('missing_info:'))
     const ready = payload?.overview.stage === 'ready' || payload?.overview.stage === 'done'
     const pct = totalTracked > 0 ? Math.round((filled / totalTracked) * 100) : 100
-    const impact = estimateImpact(flags, filled)
     return {
       filled,
       conflicts,
@@ -342,7 +308,6 @@ export default function App() {
       missingInfoFlags,
       ready,
       pct,
-      impact,
     }
   }, [result, required, payload?.overview.stage])
 
@@ -450,186 +415,140 @@ export default function App() {
 
   return (
     <div className="flex h-full flex-col bg-[#F5F7FA]">
-      {/* Slim, High-Craft Top Navigation */}
-      <header className="flex h-12 shrink-0 items-center gap-3 bg-[#0B1A3C] px-4 text-white">
-        <button
-          type="button"
-          onClick={() => {
-            setPage('board')
-            refresh()
-          }}
-          className="flex items-center gap-2 text-left transition hover:opacity-90"
-        >
-          <ReonicMark className="h-6 w-6" />
-          <span className="text-sm font-semibold tracking-tight">Site Visit Copilot</span>
-          <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-medium tracking-wider text-blue-200 uppercase">
-            Reonic
-          </span>
-        </button>
-
-        {page === 'visit' && payload && (
-          <div className="hidden items-center gap-2 text-xs text-slate-300 md:flex">
-            <span className="text-slate-500">/</span>
-            <span className="font-medium text-white">{payload.overview.customer}</span>
-            {payload.overview.subtitle && (
-              <span className="max-w-[260px] truncate text-slate-400">· {payload.overview.subtitle}</span>
-            )}
-          </div>
-        )}
-
-        <div className="ml-auto flex items-center gap-2 text-xs">
-          {busy && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-blue-100">
-              <Loader2 size={12} className="animate-spin text-sky-300" />
-              {busy}…
-            </span>
-          )}
-          {status && (
-            <span
-              className="hidden items-center gap-1.5 rounded-full bg-white/8 px-2.5 py-1 text-[11px] text-slate-200 sm:inline-flex"
-              title={status.default_provider === 'gemini' ? 'Live Gemini multimodal pipeline' : 'Offline stand-in mode'}
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  status.default_provider === 'gemini' ? 'bg-emerald-400' : 'bg-amber-400'
-                }`}
-              />
-              {status.default_provider === 'gemini' ? 'Gemini' : 'Offline'}
-              {status.gradium && <span className="text-slate-400">· Gradium</span>}
-            </span>
-          )}
+      {/* Unified Top Bar */}
+      <header className="flex h-13 shrink-0 items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-4">
+        {/* Left: Brand + Navigation / Breadcrumb */}
+        <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
-            onClick={() => setPage(page === 'scoreboard' ? 'board' : 'scoreboard')}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition ${
-              page === 'scoreboard' ? 'bg-[#1E4FD8] text-white' : 'bg-white/10 text-slate-200 hover:bg-white/15'
-            }`}
+            onClick={() => {
+              setPage('board')
+              refresh()
+            }}
+            className="flex shrink-0 items-center gap-2 text-left transition hover:opacity-80"
           >
-            <FlaskConical size={13} />
-            {page === 'scoreboard' ? 'Visits' : 'Validation'}
-            {evalBadge && page !== 'scoreboard' && (
-              <span className="rounded bg-emerald-400/20 px-1.5 py-0.2 text-[10px] font-semibold text-emerald-200 tabular-nums">
-                {evalBadge.pct}%
-              </span>
-            )}
+            <ReonicMark className="h-5 w-5" />
+            <span className="text-[13px] font-semibold tracking-tight text-slate-900">Site Visit Copilot</span>
           </button>
-        </div>
-      </header>
 
-      {error && (
-        <div className="flex shrink-0 items-center gap-2 border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-800">
-          <XCircle size={14} />
-          <span className="flex-1">{error}</span>
-          <button type="button" className="font-semibold underline" onClick={() => setError(null)}>
-            Dismiss
-          </button>
-        </div>
-      )}
+          <span className="h-4 w-px shrink-0 bg-slate-200" />
 
-      {page === 'scoreboard' ? (
-        <Scoreboard labels={labels} onOpenVisit={openVisit} onError={setError} />
-      ) : page === 'board' ? (
-        <Board
-          visits={visits}
-          busy={!!busy}
-          onOpen={openVisit}
-          onNew={() => setCreating(true)}
-          onRefresh={refresh}
-          onDone={(id) => api.markDone(id).then(refresh).catch((e) => setError(e.message))}
-          onReopen={(id) => api.reopen(id).then(refresh).catch((e) => setError(e.message))}
-        />
-      ) : !visit || !checklist ? (
-        <div className="flex flex-1 items-center justify-center text-sm text-slate-500">Loading site visit…</div>
-      ) : (
-        <div className="flex min-h-0 flex-1 flex-col">
-          {/* Unified Visit Workspace Toolbar */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-4 py-2.5">
-            <div className="flex min-w-0 items-center gap-3">
+          {page === 'visit' ? (
+            <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[13px]">
               <button
                 type="button"
                 onClick={() => {
                   setPage('board')
                   refresh()
                 }}
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-[#0B1A3C]"
+                className="shrink-0 font-medium text-slate-500 transition hover:text-slate-900"
               >
-                <ArrowLeft size={14} />
                 Visits
               </button>
-              <div className="h-4 w-px bg-slate-200" />
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h1 className="truncate text-sm font-bold text-[#0B1A3C]">
-                    {payload.overview.subtitle ? `${payload.overview.customer} home visit` : payload.overview.customer}
-                  </h1>
-                  <span className="hidden rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 sm:inline">
-                    {checklist.title}
-                  </span>
-                  {isHeldOut && (
-                    <span
-                      className="rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-indigo-700 uppercase"
-                      title={visit.description}
-                    >
-                      Held-out
-                    </span>
-                  )}
-                  {visit.description && (
-                    <span title={visit.description} className="hidden cursor-help text-slate-400 hover:text-slate-600 sm:inline-flex">
-                      <Info size={13} />
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Center View Switcher (only when result exists) */}
-            {result && (
-              <div className="inline-flex rounded-lg border border-slate-200/90 bg-slate-100/80 p-0.5 text-xs font-semibold">
-                <button
-                  type="button"
-                  onClick={() => setWorkspaceMode('overview')}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 transition ${
-                    workspaceMode === 'overview'
-                      ? 'bg-white text-[#0B1A3C] shadow-2xs'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
+              <span className="text-slate-300">/</span>
+              <span
+                className="truncate font-semibold text-slate-900"
+                title={visit?.description || (payload?.overview.subtitle ? `${payload.overview.customer} · ${payload.overview.subtitle}` : undefined)}
+              >
+                {payload ? payload.overview.customer : 'Loading…'}
+              </span>
+              {checklist && (
+                <span className="hidden truncate text-xs text-slate-400 xl:inline">· {checklist.title}</span>
+              )}
+              {isHeldOut && (
+                <span
+                  className="hidden shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 sm:inline"
+                  title={visit?.description}
                 >
-                  <Home size={13} />
-                  House &amp; Issues
-                  {openIssueIds.length > 0 && (
-                    <span className="rounded-full bg-rose-100 px-1.5 py-0.2 text-[10px] font-bold text-rose-700 tabular-nums">
-                      {openIssueIds.length}
-                    </span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setWorkspaceMode('checklist')}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 transition ${
-                    workspaceMode === 'checklist'
-                      ? 'bg-white text-[#0B1A3C] shadow-2xs'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  <ClipboardList size={13} />
-                  Checklist
-                  <span className="rounded-full bg-slate-200/80 px-1.5 py-0.2 text-[10px] font-semibold text-slate-600 tabular-nums">
-                    {stats.filled}/{stats.totalTracked}
-                  </span>
-                </button>
-              </div>
-            )}
+                  Held-out
+                </span>
+              )}
+            </nav>
+          ) : (
+            <nav aria-label="Main navigation" className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setPage('board')
+                  refresh()
+                }}
+                className={`rounded-md px-2.5 py-1 text-[13px] font-medium transition ${
+                  page === 'board' ? 'bg-slate-100 text-slate-900' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                Visits
+              </button>
+              <button
+                type="button"
+                onClick={() => setPage('scoreboard')}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] font-medium transition ${
+                  page === 'scoreboard' ? 'bg-slate-100 text-slate-900' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                Validation
+                {evalBadge && (
+                  <span className="text-[11px] font-normal text-slate-400 tabular-nums">{evalBadge.pct}%</span>
+                )}
+              </button>
+            </nav>
+          )}
+        </div>
 
-            {/* Right Action Cluster (calm, uncluttered) */}
-            <div className="flex items-center gap-1.5">
+        {/* Center: Visit View Switcher */}
+        {page === 'visit' && visit && checklist && result && (
+          <div className="hidden rounded-lg bg-slate-100 p-0.5 text-xs font-medium md:inline-flex">
+            <button
+              type="button"
+              onClick={() => setWorkspaceMode('overview')}
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 transition ${
+                workspaceMode === 'overview'
+                  ? 'bg-white text-slate-900 shadow-2xs'
+                  : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <Home size={13} />
+              House
+              {openIssueIds.length > 0 && (
+                <span className="text-[11px] font-semibold text-rose-600 tabular-nums">{openIssueIds.length}</span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setWorkspaceMode('checklist')}
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 transition ${
+                workspaceMode === 'checklist'
+                  ? 'bg-white text-slate-900 shadow-2xs'
+                  : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <ClipboardList size={13} />
+              Checklist
+              <span className="text-[11px] font-normal text-slate-400 tabular-nums">
+                {stats.filled}/{stats.totalTracked}
+              </span>
+            </button>
+          </div>
+        )}
+
+        {/* Right: Contextual Actions */}
+        <div className="flex shrink-0 items-center gap-1.5 text-xs">
+          {busy && (
+            <span className="mr-1 inline-flex items-center gap-1.5 text-slate-500">
+              <Loader2 size={13} className="animate-spin text-[#1E4FD8]" />
+              <span className="hidden sm:inline">{busy}…</span>
+            </span>
+          )}
+
+          {page === 'visit' && visit && checklist ? (
+            <>
               <button
                 type="button"
                 onClick={() => setNoting(true)}
                 disabled={!!busy}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-50"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50"
               >
-                <Mic size={13} className="text-[#1E4FD8]" />
-                {status?.gradium ? 'Voice note' : 'Add note'}
+                <Mic size={13} className="text-slate-500" />
+                <span className="hidden sm:inline">{status?.gradium ? 'Voice note' : 'Add note'}</span>
               </button>
               <button
                 type="button"
@@ -638,10 +557,10 @@ export default function App() {
                   if (id) fileInput.current?.click()
                 }}
                 disabled={!!busy}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-50"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50"
               >
                 <ImagePlus size={13} className="text-slate-500" />
-                Add photo
+                <span className="hidden sm:inline">Add photo</span>
               </button>
 
               {/* Secondary Actions Overflow Menu */}
@@ -650,7 +569,7 @@ export default function App() {
                   type="button"
                   onClick={() => setMenuOpen((o) => !o)}
                   aria-label="More visit actions"
-                  className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 transition hover:border-slate-300 hover:bg-slate-50"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
                 >
                   <MoreHorizontal size={15} />
                 </button>
@@ -724,6 +643,17 @@ export default function App() {
                         Delete visit
                       </button>
                     )}
+                    {status && (
+                      <div className="flex items-center gap-2 border-t border-slate-100 px-3 py-2 text-[11px] text-slate-400">
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            status.default_provider === 'gemini' ? 'bg-emerald-500' : 'bg-amber-400'
+                          }`}
+                        />
+                        {status.default_provider === 'gemini' ? 'Gemini pipeline' : 'Offline stand-in'}
+                        {status.gradium && ' · Gradium STT'}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -738,7 +668,7 @@ export default function App() {
                   type="button"
                   disabled={!!busy}
                   onClick={handleMarkDone}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 font-medium text-white transition hover:bg-emerald-700 disabled:opacity-50"
                 >
                   <CheckCircle2 size={13} />Mark done
                 </button>
@@ -747,9 +677,9 @@ export default function App() {
                   type="button"
                   disabled={!!busy}
                   onClick={handleReopen}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-50"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
                 >
-                  <Undo2 size={13} />Done · Reopen
+                  <Undo2 size={13} />Reopen
                 </button>
               ) : null}
 
@@ -765,8 +695,89 @@ export default function App() {
                   if (files.length && payload) act('Analyzing added photo', () => api.addPhotos(payload.visit.id, files))
                 }}
               />
+            </>
+          ) : (
+            <>
+              {status && (
+                <span
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400"
+                  title={
+                    status.default_provider === 'gemini'
+                      ? `Connected: Gemini${status.gradium ? ' + Gradium STT' : ''}`
+                      : 'Running in offline stand-in mode'
+                  }
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      status.default_provider === 'gemini' ? 'bg-emerald-500' : 'bg-amber-400'
+                    }`}
+                  />
+                </span>
+              )}
+              {page === 'board' && (
+                <button
+                  type="button"
+                  onClick={() => setCreating(true)}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#1E4FD8] px-3 font-medium text-white transition hover:bg-[#1841B5]"
+                >
+                  <Plus size={14} />New visit
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      </header>
+
+      {error && (
+        <div className="flex shrink-0 items-center gap-2 border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-800">
+          <XCircle size={14} />
+          <span className="flex-1">{error}</span>
+          <button type="button" className="font-semibold underline" onClick={() => setError(null)}>
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {page === 'scoreboard' ? (
+        <Scoreboard labels={labels} onOpenVisit={openVisit} onError={setError} />
+      ) : page === 'board' ? (
+        <Board
+          visits={visits}
+          busy={!!busy}
+          onOpen={openVisit}
+          onRefresh={refresh}
+          onDone={(id) => api.markDone(id).then(refresh).catch((e) => setError(e.message))}
+          onReopen={(id) => api.reopen(id).then(refresh).catch((e) => setError(e.message))}
+        />
+      ) : !visit || !checklist ? (
+        <div className="flex flex-1 items-center justify-center text-sm text-slate-500">Loading site visit…</div>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col">
+          {/* Compact mobile view switcher */}
+          {result && (
+            <div className="flex shrink-0 items-center justify-center border-b border-slate-200/80 bg-white px-4 py-1.5 md:hidden">
+              <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs font-medium">
+                <button
+                  type="button"
+                  onClick={() => setWorkspaceMode('overview')}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 transition ${
+                    workspaceMode === 'overview' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500'
+                  }`}
+                >
+                  <Home size={13} />House
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setWorkspaceMode('checklist')}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 transition ${
+                    workspaceMode === 'checklist' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500'
+                  }`}
+                >
+                  <ClipboardList size={13} />Checklist
+                </button>
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Optional Collapsible Pipeline Trace Strip */}
           {showTrace && result && (
@@ -824,10 +835,10 @@ export default function App() {
             </div>
           ) : (
             result && (
-              /* Immersive Full-Viewport Workspace: nothing crowds the house until you click a part, issue, or global tab */
+              /* Full-Viewport Workspace */
               <div className="relative flex min-h-0 flex-1 overflow-hidden">
                 {workspaceMode === 'overview' ? (
-                  /* Full-bleed Spatial 3D House Canvas (smoothly makes room when the floating drawer opens) */
+                  /* Spatial 3D House Canvas */
                   <section
                     onClick={(e) => {
                       if (!drawerOpen) return
@@ -840,142 +851,138 @@ export default function App() {
                       drawerOpen ? 'lg:pr-[468px]' : ''
                     }`}
                   >
-                    {/* Floating Compact Readiness Strip + Global Media Access */}
-                    <div className="z-10 flex shrink-0 flex-wrap items-start justify-between gap-3 px-5 pt-4">
-                      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200/90 bg-white/95 px-3.5 py-2 shadow-xs backdrop-blur">
-                        <CompletionRing pct={stats.pct} ready={stats.ready} />
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-[#0B1A3C]">
-                              {stats.ready ? 'Ready for planner' : 'Needs review'}
-                            </span>
-                            <span className="text-xs text-slate-500 tabular-nums">
-                              {stats.filled}/{stats.totalTracked} required verified
-                            </span>
-                          </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
-                            {stats.conflicts > 0 && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const first = Object.values(result.items).find((a) => a.status === 'conflict')
-                                  if (first) inspectItemInPlace(first.item_id)
-                                }}
-                                className="rounded-md bg-rose-50 px-1.5 py-0.5 font-semibold text-rose-700 ring-1 ring-rose-200/80 transition hover:bg-rose-100"
-                              >
-                                {stats.conflicts} conflict{stats.conflicts > 1 ? 's' : ''}
-                              </button>
-                            )}
-                            {stats.missingPhotoFlags.length > 0 && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const id = stats.missingPhotoFlags[0].item_id
-                                  if (id) inspectItemInPlace(id)
-                                }}
-                                className="rounded-md bg-amber-50 px-1.5 py-0.5 font-semibold text-amber-800 ring-1 ring-amber-200/80 transition hover:bg-amber-100"
-                              >
-                                {stats.missingPhotoFlags.length} missing photo{stats.missingPhotoFlags.length > 1 ? 's' : ''}
-                              </button>
-                            )}
-                            {stats.review > 0 && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const first = Object.values(result.items).find((a) => a.status === 'needs_human')
-                                  if (first) inspectItemInPlace(first.item_id)
-                                }}
-                                className="rounded-md bg-indigo-50 px-1.5 py-0.5 font-semibold text-indigo-700 ring-1 ring-indigo-200/80 transition hover:bg-indigo-100"
-                              >
-                                {stats.review} to check
-                              </button>
-                            )}
-                            {stats.highHazards.length > 0 && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const hz = payload.overview.zones.find((z) => z.hazards.some((h) => h.level === 'high'))
-                                  if (hz) {
-                                    setZone(hz.id)
-                                    setActiveItemId(null)
-                                    setGlobalDrawer(null)
-                                  }
-                                }}
-                                className="rounded-md bg-slate-100 px-1.5 py-0.5 font-medium text-slate-700 transition hover:bg-slate-200"
-                              >
-                                {stats.highHazards.length} high hazard{stats.highHazards.length > 1 ? 's' : ''}
-                              </button>
-                            )}
-                          </div>
+                    {/* Clean Flush Status & Media Strip */}
+                    <div className="z-10 flex min-h-11 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-slate-200/80 bg-white/95 px-4 py-1.5 backdrop-blur">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                        <div className="flex items-center gap-2">
+                          <span className="h-1.5 w-14 overflow-hidden rounded-full bg-slate-200">
+                            <span
+                              className={`block h-full rounded-full transition-all ${stats.ready ? 'bg-emerald-500' : 'bg-[#1E4FD8]'}`}
+                              style={{ width: `${stats.pct}%` }}
+                            />
+                          </span>
+                          <span className="font-medium text-slate-800 tabular-nums">
+                            {stats.filled}/{stats.totalTracked}
+                          </span>
+                          <span className="text-slate-400">verified</span>
                         </div>
+
+                        {(stats.conflicts > 0 || stats.missingPhotoFlags.length > 0 || stats.review > 0 || stats.highHazards.length > 0 || stats.ready) && (
+                          <span className="h-3.5 w-px bg-slate-200" />
+                        )}
+
+                        {stats.ready && stats.conflicts === 0 && stats.missingPhotoFlags.length === 0 && stats.review === 0 && stats.highHazards.length === 0 && (
+                          <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                            Ready for planner
+                          </span>
+                        )}
+
+                        {stats.conflicts > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const first = Object.values(result.items).find((a) => a.status === 'conflict')
+                              if (first) inspectItemInPlace(first.item_id)
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 font-medium text-rose-700 transition hover:bg-rose-50"
+                          >
+                            <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+                            {stats.conflicts} conflict{stats.conflicts > 1 ? 's' : ''}
+                          </button>
+                        )}
+                        {stats.missingPhotoFlags.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const id = stats.missingPhotoFlags[0].item_id
+                              if (id) inspectItemInPlace(id)
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 font-medium text-amber-800 transition hover:bg-amber-50"
+                          >
+                            <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                            {stats.missingPhotoFlags.length} missing photo{stats.missingPhotoFlags.length > 1 ? 's' : ''}
+                          </button>
+                        )}
+                        {stats.review > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const first = Object.values(result.items).find((a) => a.status === 'needs_human')
+                              if (first) inspectItemInPlace(first.item_id)
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 font-medium text-indigo-700 transition hover:bg-indigo-50"
+                          >
+                            <span className="h-1.5 w-1.5 rounded-full bg-indigo-500" />
+                            {stats.review} to review
+                          </button>
+                        )}
+                        {stats.highHazards.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const hz = payload.overview.zones.find((z) => z.hazards.some((h) => h.level === 'high'))
+                              if (hz) {
+                                setZone(hz.id)
+                                setActiveItemId(null)
+                                setGlobalDrawer(null)
+                              }
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 font-medium text-slate-700 transition hover:bg-slate-100"
+                          >
+                            <span className="h-1.5 w-1.5 rounded-full bg-rose-600" />
+                            {stats.highHazards.length} hazard{stats.highHazards.length > 1 ? 's' : ''}
+                          </button>
+                        )}
                       </div>
 
-                      {/* Right Floating Cluster: Impact Metadata + Global Photos / Chat Pills */}
-                      <div className="flex flex-wrap items-center gap-2">
-                        <div className="hidden items-center gap-3 rounded-xl border border-slate-200/80 bg-white/90 px-3 py-2 text-xs text-slate-600 shadow-2xs backdrop-blur xl:flex">
-                          {stats.impact.maxEur > 0 && (
-                            <div>
-                              <span className="text-slate-400">Risks caught </span>
-                              <span className="font-bold text-rose-700 tabular-nums">
-                                {fmtEur(stats.impact.minEur)}–{fmtEur(stats.impact.maxEur)}
-                              </span>
-                            </div>
-                          )}
-                          {stats.impact.maxEur > 0 && <span className="h-3.5 w-px bg-slate-200" />}
-                          <div>
-                            <span className="text-slate-400">Saved </span>
-                            <span className="font-bold text-[#0B1A3C] tabular-nums">~{stats.impact.minutesSaved} min</span>
-                          </div>
-                        </div>
-
-                        <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200/90 bg-white/95 p-1 text-xs font-semibold shadow-2xs backdrop-blur">
+                      <div className="flex items-center gap-1 text-xs font-medium">
+                        <button
+                          type="button"
+                          onClick={() => setGlobalDrawer(globalDrawer === 'photos' ? null : 'photos')}
+                          className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 transition ${
+                            globalDrawer === 'photos'
+                              ? 'bg-slate-900 text-white'
+                              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                          }`}
+                        >
+                          <Camera size={13} />
+                          Photos
+                          <span className={`text-[11px] font-normal tabular-nums ${globalDrawer === 'photos' ? 'text-slate-300' : 'text-slate-400'}`}>
+                            {visit.photos.length}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setGlobalDrawer(globalDrawer === 'transcript' ? null : 'transcript')}
+                          className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 transition ${
+                            globalDrawer === 'transcript'
+                              ? 'bg-slate-900 text-white'
+                              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                          }`}
+                        >
+                          <MessageCircle size={13} />
+                          Chat
+                          <span className={`text-[11px] font-normal tabular-nums ${globalDrawer === 'transcript' ? 'text-slate-300' : 'text-slate-400'}`}>
+                            {visit.transcript.length}
+                          </span>
+                        </button>
+                        {payload.score && (
                           <button
                             type="button"
-                            onClick={() => setGlobalDrawer(globalDrawer === 'photos' ? null : 'photos')}
-                            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 transition ${
-                              globalDrawer === 'photos'
-                                ? 'bg-[#0B1A3C] text-white'
-                                : 'text-slate-600 hover:bg-slate-100 hover:text-[#0B1A3C]'
+                            onClick={() => setGlobalDrawer(globalDrawer === 'checks' ? null : 'checks')}
+                            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 transition ${
+                              globalDrawer === 'checks'
+                                ? 'bg-slate-900 text-white'
+                                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                             }`}
                           >
-                            <Camera size={13} />
-                            Photos
-                            <span className={`text-[10px] tabular-nums ${globalDrawer === 'photos' ? 'text-blue-200' : 'text-slate-400'}`}>
-                              {visit.photos.length}
+                            Checks
+                            <span className={`text-[11px] font-normal tabular-nums ${globalDrawer === 'checks' ? 'text-emerald-300' : 'text-slate-400'}`}>
+                              {payload.score.passed}/{payload.score.total}
                             </span>
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => setGlobalDrawer(globalDrawer === 'transcript' ? null : 'transcript')}
-                            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 transition ${
-                              globalDrawer === 'transcript'
-                                ? 'bg-[#0B1A3C] text-white'
-                                : 'text-slate-600 hover:bg-slate-100 hover:text-[#0B1A3C]'
-                            }`}
-                          >
-                            <MessageCircle size={13} />
-                            Chat
-                            <span className={`text-[10px] tabular-nums ${globalDrawer === 'transcript' ? 'text-blue-200' : 'text-slate-400'}`}>
-                              {visit.transcript.length}
-                            </span>
-                          </button>
-                          {payload.score && (
-                            <button
-                              type="button"
-                              onClick={() => setGlobalDrawer(globalDrawer === 'checks' ? null : 'checks')}
-                              className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 transition ${
-                                globalDrawer === 'checks'
-                                  ? 'bg-[#0B1A3C] text-white'
-                                  : 'text-slate-600 hover:bg-slate-100 hover:text-[#0B1A3C]'
-                              }`}
-                            >
-                              Checks
-                              <span className={`text-[10px] tabular-nums ${globalDrawer === 'checks' ? 'text-emerald-300' : 'text-emerald-700'}`}>
-                                {payload.score.passed}/{payload.score.total}
-                              </span>
-                            </button>
-                          )}
-                        </div>
+                        )}
                       </div>
                     </div>
 
@@ -984,6 +991,7 @@ export default function App() {
                       <div className={`w-full transition-all duration-200 ${drawerOpen ? 'max-w-[760px]' : 'max-w-[880px]'}`}>
                         <House
                           zones={payload.overview.zones}
+                          profile={payload.overview.house}
                           selected={zone}
                           onSelect={(z) => {
                             setZone(z)
@@ -992,22 +1000,62 @@ export default function App() {
                           }}
                         />
                       </div>
+                      {payload.overview.house?.derived && ((payload.overview.house.trait_items?.length ?? 0) > 0 || payload.overview.house.traits.length > 0) && (
+                        <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5">
+                          <span className="text-[11px] text-slate-400">Site profile:</span>
+                          {(payload.overview.house.trait_items ?? payload.overview.house.traits.map((label) => ({ label, source: 'photo' as const, detail: undefined }))).map((t) => {
+                            const tone =
+                              t.source === 'conflict'
+                                ? 'border-rose-200 bg-rose-50/80 text-rose-700'
+                                : t.source === 'transcript'
+                                  ? 'border-dashed border-slate-300/80 bg-white/70 text-slate-500'
+                                  : 'border-slate-200/80 bg-white/80 text-slate-600'
+                            const suffix = t.source === 'conflict' ? ' · conflict' : t.source === 'transcript' ? ' · said only' : ''
+                            const tip =
+                              t.detail ??
+                              (t.source === 'conflict'
+                                ? 'Photos or conversation disagree on this item'
+                                : t.source === 'transcript'
+                                  ? 'Mentioned in conversation, not visible in uploaded photos'
+                                  : 'Confirmed in uploaded site photos')
+                            return (
+                              <span
+                                key={`${t.label}-${t.source}`}
+                                title={tip}
+                                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${tone}`}
+                              >
+                                <span
+                                  className={`h-1.5 w-1.5 rounded-full ${
+                                    t.source === 'conflict' ? 'bg-rose-500' : t.source === 'transcript' ? 'bg-slate-400' : 'bg-emerald-500'
+                                  }`}
+                                />
+                                {t.label}
+                                {suffix && <span className="text-[10px] opacity-75">{suffix}</span>}
+                              </span>
+                            )
+                          })}
+                        </div>
+                      )}
                       {!drawerOpen && (
-                        <p className="mt-2 rounded-full border border-slate-200/80 bg-white/80 px-3.5 py-1 text-[11px] font-medium text-slate-500 shadow-2xs backdrop-blur">
+                        <p className="mt-2 text-xs text-slate-400">
                           Click any area on the house to inspect its photos &amp; messages
                         </p>
                       )}
                     </div>
 
-                    {/* Floating Bottom Legend + Unified Ask Homeowner + Step-Through CTA */}
-                    <div className="z-10 flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 bg-white/85 px-5 py-2.5 backdrop-blur">
+                    {/* Bottom Legend + Unified Ask Homeowner + Step-Through CTA */}
+                    <div className="z-10 flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 bg-white/90 px-4 py-2 backdrop-blur">
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                         <HouseLegend />
                         <span
                           className="hidden cursor-help text-[11px] text-slate-400 xl:inline"
-                          title="Schematic of a typical home used to group checklist items spatially."
+                          title={
+                            payload.overview.house?.derived
+                              ? 'Parametric schematic adapted from this visit’s photos, checklist answers, and hazards.'
+                              : 'Schematic of a typical home used to group checklist items spatially.'
+                          }
                         >
-                          · Schematic view
+                          · {payload.overview.house?.derived ? 'Evidence-adapted schematic' : 'Schematic view'}
                         </span>
                       </div>
 
@@ -1052,23 +1100,22 @@ export default function App() {
                       drawerOpen ? 'lg:pr-[468px]' : ''
                     }`}
                   >
-                    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 bg-white px-5 py-2.5 text-xs">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Filter size={13} className="text-slate-400" />
+                    <div className="flex min-h-11 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 bg-white px-4 py-1.5 text-xs">
+                      <div className="flex flex-wrap items-center gap-1">
                         {([
                           ['all', 'All fields'],
                           ['attention', 'Needs attention'],
-                          ['verified', 'Verified ✓'],
+                          ['verified', 'Verified'],
                           ['missing', 'Missing'],
                         ] as [ChecklistFilter, string][]).map(([f, lbl]) => (
                           <button
                             key={f}
                             type="button"
                             onClick={() => setClFilter(f)}
-                            className={`rounded-full px-2.5 py-1 font-medium transition ${
+                            className={`rounded-md px-2.5 py-1 font-medium transition ${
                               clFilter === f
-                                ? 'bg-[#0B1A3C] text-white'
-                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80'
+                                ? 'bg-slate-100 text-slate-900'
+                                : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'
                             }`}
                           >
                             {lbl}
@@ -1078,7 +1125,7 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => setZone(null)}
-                            className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-1 font-semibold text-[#1E4FD8] hover:bg-blue-100"
+                            className="ml-1 inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-1 font-medium text-[#1E4FD8] hover:bg-blue-100"
                           >
                             {payload.overview.zones.find((z) => z.id === zone)?.label}
                             <X size={11} />
@@ -1086,7 +1133,7 @@ export default function App() {
                         )}
                       </div>
                       <div className="flex flex-wrap items-center gap-3">
-                        <label className="inline-flex cursor-pointer items-center gap-1.5 text-slate-600">
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 text-slate-500 hover:text-slate-700">
                           <input
                             type="checkbox"
                             checked={hideOptional}
@@ -1103,29 +1150,31 @@ export default function App() {
                             type="button"
                             disabled={!!busy}
                             onClick={() => openAskHomeowner(null)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-[#EFF4FF] px-2.5 py-1 text-xs font-semibold text-[#1E4FD8] hover:bg-blue-100 disabled:opacity-50"
+                            className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-[#EFF4FF] px-2.5 py-1 text-xs font-medium text-[#1E4FD8] hover:bg-blue-100 disabled:opacity-50"
                           >
                             <QrCode size={12} />Ask homeowner ({missingCandidates.length})
                           </button>
                         )}
-                        <div className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-0.5 font-semibold">
+                        <div className="flex items-center gap-1 font-medium">
                           <button
                             type="button"
                             onClick={() => setGlobalDrawer(globalDrawer === 'photos' ? null : 'photos')}
-                            className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 transition ${
-                              globalDrawer === 'photos' ? 'bg-[#0B1A3C] text-white' : 'text-slate-600 hover:text-[#0B1A3C]'
+                            className={`inline-flex items-center gap-1 rounded-md px-2 py-1 transition ${
+                              globalDrawer === 'photos' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                             }`}
                           >
-                            <Camera size={12} />{visit.photos.length}
+                            <Camera size={12} />
+                            <span className="tabular-nums">{visit.photos.length}</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => setGlobalDrawer(globalDrawer === 'transcript' ? null : 'transcript')}
-                            className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 transition ${
-                              globalDrawer === 'transcript' ? 'bg-[#0B1A3C] text-white' : 'text-slate-600 hover:text-[#0B1A3C]'
+                            className={`inline-flex items-center gap-1 rounded-md px-2 py-1 transition ${
+                              globalDrawer === 'transcript' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                             }`}
                           >
-                            <MessageCircle size={12} />{visit.transcript.length}
+                            <MessageCircle size={12} />
+                            <span className="tabular-nums">{visit.transcript.length}</span>
                           </button>
                         </div>
                       </div>
@@ -1380,31 +1429,6 @@ export default function App() {
           }}
         />
       )}
-    </div>
-  )
-}
-
-function CompletionRing({ pct, ready }: { pct: number; ready: boolean }) {
-  const r = 17
-  const c = 2 * Math.PI * r
-  const offset = c * (1 - pct / 100)
-  return (
-    <div className="relative flex h-10 w-10 shrink-0 items-center justify-center">
-      <svg className="h-10 w-10 -rotate-90" viewBox="0 0 42 42">
-        <circle cx="21" cy="21" r={r} fill="none" stroke="#E2E8F0" strokeWidth="4" />
-        <circle
-          cx="21"
-          cy="21"
-          r={r}
-          fill="none"
-          stroke={ready ? '#10B981' : '#1E4FD8'}
-          strokeWidth="4"
-          strokeDasharray={c}
-          strokeDashoffset={offset}
-          strokeLinecap="round"
-        />
-      </svg>
-      <span className="absolute text-[10px] font-bold text-[#0B1A3C] tabular-nums">{pct}%</span>
     </div>
   )
 }

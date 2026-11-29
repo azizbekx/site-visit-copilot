@@ -71,15 +71,45 @@ export interface ZoneReport {
   hazards: ZoneHazard[]; items: string[]
 }
 export interface CardIssue { tone: 'hazard' | 'conflict' | 'review' | 'missing' | 'note' | 'ok' | 'muted'; text: string }
+export type FeatureSource = 'photo' | 'transcript' | 'conflict'
+export interface HouseTrait { label: string; source: FeatureSource; detail?: string }
+export interface HouseProfile {
+  derived: boolean
+  roof_type: 'gable' | 'flat'
+  roof_pitch: number
+  roof_material: 'tiles' | 'beaver_tail' | 'corrugated' | 'flat_gravel'
+  roof_features: ('pv' | 'solar_thermal' | 'chimney' | 'skylights' | 'dormer' | 'satellite_dish' | 'damage')[]
+  /** set when PV and solar thermal are two readings of one disputed array: the kind a photo shows */
+  solar_array?: 'pv' | 'solar_thermal' | null
+  /** roof features photographed on the slope without the solar array */
+  roof_far_side?: ('dormer' | 'skylights')[]
+  solar_thermal_count?: number
+  building_style: 'standard' | 'half_timbered' | 'terraced'
+  stories: 1 | 2
+  facade_features: ('wallbox' | 'conservatory' | 'shading_tree')[]
+  heating_type: 'gas_wall' | 'floor_boiler' | 'oil'
+  has_hot_water_tank: boolean
+  meter_style: 'modern' | 'old'
+  close_neighbour: boolean
+  neighbour_distance?: string | null
+  feature_sources?: Record<string, FeatureSource>
+  feature_notes?: Record<string, string>
+  trait_items?: HouseTrait[]
+  traits: string[]
+}
 interface OverviewBase {
   stage: Stage; progress: { verified: number; tracked: number }; issues: CardIssue[]; open_requests: number
+  house?: HouseProfile
   customer: string; subtitle: string; added_at: string | null; analysed_at: string | null
 }
 export interface Overview extends OverviewBase { zones: ZoneReport[] }
 export interface Payload {
   visit: Visit; result: Result | null; score: Score | null; checklist: Checklist
   overview: Overview; item_zones: Record<string, ZoneId>
+  /** Rough euro ranges per hazard code and for one extra site visit; the single source is copilot/flags.py. */
+  risk_estimates?: RiskEstimates
 }
+export interface RiskEstimates { hazards: Record<string, [number, number]>; second_visit: [number, number] }
 export interface VisitSummary extends OverviewBase {
   zones: { id: ZoneId; label: string; state: ZoneState; hazard: Flag['level'] | null }[]
   source_id: string | null
@@ -120,7 +150,18 @@ export interface PhotoRequest {
   custom_note?: string | null
   status: 'pending' | 'uploaded'; photo_id: string | null; url: string; lan_url: string; message: string
 }
-export interface AppStatus { default_provider: string; gemini: boolean; gradium: boolean; clickhouse: boolean; vonage: boolean }
+export interface GuidanceSource { title: string; url: string; domain: string; snippet: string }
+export interface GuidanceResult {
+  code: string | null
+  topic: string
+  query: string
+  answer: string | null
+  sources: GuidanceSource[]
+  cached: boolean
+  fetched_at: string
+  provider: string
+}
+export interface AppStatus { default_provider: string; gemini: boolean; gradium: boolean; tavily: boolean; clickhouse: boolean; vonage: boolean }
 export interface EvalSummary {
   provider: string; model: string | null; created_at: string; passed: number; total: number
   by_kind: Record<string, { passed: number; total: number }>
@@ -217,6 +258,8 @@ export const api = {
     fd.append('file', audio, name)
     return call<{ text: string }>('/api/transcribe', { method: 'POST', body: fd })
   },
+  guidance: (body: { code?: string; query?: string; context?: string; fresh?: boolean }) =>
+    call<GuidanceResult>('/api/guidance', json('POST', body)),
   evals: () => call<Record<string, EvalSummary>>('/api/evals'),
   runEvals: () => call<EvalSummary>('/api/evals/run', { method: 'POST' }),
 }

@@ -272,3 +272,60 @@ def test_unified_multi_item_homeowner_form(client):
     assert any("follow-up form" in s["speaker"].lower() for s in after["visit"]["transcript"])
     assert after["result"]["items"]["project_timeline"]["value"] == "ASAP"
     assert after["result"]["items"]["photo_house_connection_box"]["status"] == "filled"
+
+
+def test_tavily_regulatory_guidance_lookup_cache_and_sanitization(client, tmp_path, monkeypatch):
+    from copilot import research
+
+    monkeypatch.setattr(research, "CACHE_DIR", tmp_path / "tavily_cache")
+    monkeypatch.delenv("TAVILY_API_KEY", raising=False)
+    assert client.get("/api/status").json()["tavily"] is False
+    assert client.post("/api/guidance", json={"code": "asbestos_suspect"}).status_code == 502
+    assert client.post("/api/guidance", json={}).status_code == 400
+    assert client.post("/api/guidance", json={"query": "x" * (research.MAX_QUERY + 1)}).status_code == 400
+
+    monkeypatch.setenv("TAVILY_API_KEY", "tvly-test-key")
+    assert client.get("/api/status").json()["tavily"] is True
+
+    calls = []
+
+    class FakeResp:
+        status_code = 200
+        text = "ok"
+
+        def json(self):
+            return {
+                "answer": "Under TRGS 519, mounting PV on asbestos-cement roofs is prohibited.",
+                "results": [
+                    {
+                        "title": "BAuA TRGS 519 Guidance",
+                        "url": "https://www.baua.de/trgs-519",
+                        "content": "Work on asbestos cement roofs requires certified abatement before solar installation.",
+                    },
+                    {
+                        "title": "Unsafe link",
+                        "url": "javascript:alert(1)",
+                        "content": "should be dropped",
+                    },
+                ],
+            }
+
+    def fake_post(url, json, headers, timeout):
+        calls.append((url, json, headers))
+        return FakeResp()
+
+    monkeypatch.setattr(research.httpx, "post", fake_post)
+
+    first = client.post("/api/guidance", json={"code": "asbestos_suspect"})
+    assert first.status_code == 200
+    body = first.json()
+    assert body["provider"] == "tavily" and body["cached"] is False
+    assert "TRGS 519" in body["answer"] and body["topic"] == "TRGS 519 · Asbestos"
+    assert len(body["sources"]) == 1 and body["sources"][0]["domain"] == "baua.de"
+    assert len(calls) == 1 and calls[0][2]["Authorization"] == "Bearer tvly-test-key"
+
+    # Second call uses cache without hitting Tavily again; fresh=True forces a live call
+    second = client.post("/api/guidance", json={"code": "asbestos_suspect"}).json()
+    assert second["cached"] is True and len(calls) == 1
+    refreshed = client.post("/api/guidance", json={"code": "asbestos_suspect", "fresh": True}).json()
+    assert refreshed["cached"] is False and len(calls) == 2

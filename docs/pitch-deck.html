@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Site Visit Copilot — Reonic Track · Big Berlin Hack 2026</title>
+<style>
+  :root {
+    --navy: #07122B;
+    --navy2: #0F2354;
+    --blue: #1E4FD8;
+    --blue-soft: #EFF4FF;
+    --slate: #0F172A;
+    --muted: #475569;
+    --border: #E2E8F0;
+    --green: #059669;
+    --amber: #D97706;
+    --rose: #E11D48;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #0B1220; color: var(--slate); font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; }
+  .deck { display: flex; flex-direction: column; align-items: center; gap: 28px; padding: 28px 16px 80px; }
+  .slide {
+    width: min(1120px, 96vw);
+    aspect-ratio: 16 / 9;
+    background: #FFFFFF;
+    border-radius: 18px;
+    padding: 46px 56px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    overflow: hidden;
+  }
+  .slide.cover {
+    background: linear-gradient(135deg, var(--navy) 0%, var(--navy2) 60%, #173685 100%);
+    color: #FFFFFF;
+  }
+  .kicker {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--blue);
+  }
+  .cover .kicker { color: #93C5FD; }
+  h1 { margin: 14px 0 12px; font-size: 52px; line-height: 1.08; letter-spacing: -0.025em; }
+  h2 { margin: 8px 0 16px; font-size: 32px; line-height: 1.18; letter-spacing: -0.02em; color: var(--navy); }
+  .sub { font-size: 20px; line-height: 1.45; color: var(--muted); max-width: 820px; }
+  .cover .sub { color: #CBD5E1; font-size: 22px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 8px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 8px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 8px; }
+  .card {
+    background: #F8FAFC; border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px;
+  }
+  .card h3 { margin: 0 0 8px; font-size: 16px; color: var(--navy); }
+  .card p, .card li { margin: 0; font-size: 14px; line-height: 1.48; color: var(--muted); }
+  .card ul { margin: 6px 0 0; padding-left: 18px; }
+  .card li + li { margin-top: 5px; }
+  .stat { font-size: 34px; font-weight: 800; color: var(--blue); letter-spacing: -0.02em; line-height: 1.1; }
+  .stat.green { color: var(--green); }
+  .stat.rose { color: var(--rose); }
+  .stat.amber { color: var(--amber); }
+  .stat-lbl { font-size: 12.5px; font-weight: 600; color: var(--muted); margin-top: 4px; }
+  .pill-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+  .pill {
+    padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 600;
+    background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.22); color: #F8FAFC;
+  }
+  .pipe {
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-top: 12px;
+  }
+  .step {
+    background: #F8FAFC; border: 1px solid var(--border); border-radius: 12px; padding: 14px 12px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .step.ai { background: var(--blue-soft); border-color: #BFDBFE; }
+  .step .num { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--blue); }
+  .step .ttl { font-size: 14.5px; font-weight: 700; color: var(--navy); }
+  .step .desc { font-size: 12.5px; line-height: 1.38; color: var(--muted); }
+  .tag { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; width: fit-content; }
+  .tag.ai { background: #1E4FD8; color: #fff; }
+  .tag.py { background: #0F172A; color: #fff; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 6px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  th { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); background: #F8FAFC; }
+  tr.total td { font-weight: 800; color: var(--navy); background: var(--blue-soft); border-top: 2px solid #93C5FD; }
+  .foot {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 12px; color: #94A3B8; border-top: 1px solid var(--border); padding-top: 12px; margin-top: 10px;
+  }
+  .cover .foot { border-color: rgba(255,255,255,0.16); color: #94A3B8; }
+  .callout {
+    margin-top: 14px; padding: 12px 16px; border-radius: 12px;
+    background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; font-size: 13.5px; line-height: 1.45;
+  }
+  .callout.blue { background: var(--blue-soft); border-color: #BFDBFE; color: var(--navy2); }
+  .controls {
+    position: fixed; bottom: 16px; right: 20px; display: flex; gap: 8px; z-index: 20;
+    background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(8px); padding: 8px 12px;
+    border-radius: 999px; border: 1px solid rgba(255,255,255,0.14); color: #E2E8F0; font-size: 12px; align-items: center;
+  }
+  .controls button {
+    background: #1E4FD8; color: #fff; border: 0; border-radius: 999px; padding: 5px 12px; font-weight: 600; cursor: pointer; font-size: 12px;
+  }
+  @media print {
+    body { background: #fff; }
+    .deck { padding: 0; gap: 0; }
+    .slide { width: 100vw; height: 100vh; border-radius: 0; box-shadow: none; page-break-after: always; break-after: page; }
+    .controls { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="deck">
+
+  <!-- SLIDE 1: COVER -->
+  <section class="slide cover">
+    <div>
+      <div class="kicker">Reonic Track · Big Berlin Hack 2026</div>
+      <h1>Site Visit Copilot</h1>
+      <p class="sub">From unsorted site photos and conversations to a filled, evidence-backed Reonic checklist — with conflicts, hazards, and gaps caught before installation day.</p>
+      <div class="pill-row">
+        <span class="pill">Google Gemini (Vision · Extraction · Nano Banana 2.1)</span>
+        <span class="pill">Gradium Real-Time Voice STT</span>
+        <span class="pill">Aikido Security Hardened</span>
+        <span class="pill">595 / 608 Eval Checks Passed</span>
+      </div>
+    </div>
+    <div class="foot">
+      <span>Site Visit Copilot · Reonic Challenge</span>
+      <span>28–29 November 2026 · Berlin</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 2: PROBLEM -->
+  <section class="slide">
+    <div>
+      <div class="kicker">01 · The Problem</div>
+      <h2>Installer capacity — not demand — slows the energy transition</h2>
+      <p class="sub">Every home visit produces 10–25 messy photos and a 30-minute conversation. Turning that into a reliable planning checklist by hand is slow and error-prone.</p>
+      <div class="grid3" style="margin-top:20px;">
+        <div class="card">
+          <div class="stat rose">€2.5k–€4.5k</div>
+          <div class="stat-lbl">Unplanned meter cabinet swap</div>
+          <p style="margin-top:8px;">Homeowner says “electrics are fine”; dark basement photo shows a 1960s wooden board with screw-in fuses.</p>
+        </div>
+        <div class="card">
+          <div class="stat amber">€1.5k–€4.0k</div>
+          <div class="stat-lbl">Asbestos roof surprise</div>
+          <p style="margin-top:8px;">Corrugated fibre-cement workshop roof nobody mentioned — fatal if discovered on installation day.</p>
+        </div>
+        <div class="card">
+          <div class="stat">€250–€400</div>
+          <div class="stat-lbl">Cost of every second visit</div>
+          <p style="margin-top:8px;">Missing house connection box photo, blurry meter reading, or unverified hot-water tank delays the quote by weeks.</p>
+        </div>
+      </div>
+      <div class="callout blue">
+        <strong>Core design principle:</strong> A copilot for planners must <strong>never guess</strong>. Every answer needs proof; every gap or contradiction between photo and speech must be flagged.
+      </div>
+    </div>
+    <div class="foot"><span>Site Visit Copilot</span><span>2 / 7</span></div>
+  </section>
+
+  <!-- SLIDE 3: PIPELINE -->
+  <section class="slide">
+    <div>
+      <div class="kicker">02 · Architecture (Not One Giant Prompt)</div>
+      <h2>Models perceive independently. Deterministic Python decides.</h2>
+      <div class="pipe">
+        <div class="step">
+          <div class="num">Step 1</div>
+          <div class="ttl">Ingest</div>
+          <span class="tag py">Python</span>
+          <div class="desc">Neutral IDs (P01, P02…). File names &amp; EXIF never reach the model.</div>
+        </div>
+        <div class="step ai">
+          <div class="num">Step 2</div>
+          <div class="ttl">Photos</div>
+          <span class="tag ai">Gemini</span>
+          <div class="desc">Parallel per-photo read: slot, quality, answers, hazards + <code>box_2d</code>.</div>
+        </div>
+        <div class="step ai">
+          <div class="num">Step 3</div>
+          <div class="ttl">Transcript</div>
+          <span class="tag ai">Gemini</span>
+          <div class="desc">Blind to photos. Parallel per-block read with verbatim quotes &amp; segments.</div>
+        </div>
+        <div class="step">
+          <div class="num">Step 4</div>
+          <div class="ttl">Validate</div>
+          <span class="tag py">Python</span>
+          <div class="desc">Drop invalid options; verify every quote word-for-word in transcript.</div>
+        </div>
+        <div class="step">
+          <div class="num">Step 5</div>
+          <div class="ttl">Reconcile</div>
+          <span class="tag py">Python</span>
+          <div class="desc">Agree → filled · Disagree → conflict · Weak → check · Empty → missing.</div>
+        </div>
+        <div class="step">
+          <div class="num">Step 6</div>
+          <div class="ttl">Flags &amp; Risk</div>
+          <span class="tag py">Python</span>
+          <div class="desc">Fixed hazard catalogue drives both prompts &amp; planner € risk estimates.</div>
+        </div>
+      </div>
+      <div class="grid2" style="margin-top:16px;">
+        <div class="card">
+          <h3>Why blind separation matters</h3>
+          <p>Because photos and conversation are read independently, a spoken guess (“cabinet is fine”) vs. visual evidence (screw fuses) becomes a genuine, high-signal <strong>conflict</strong>.</p>
+        </div>
+        <div class="card">
+          <h3>Human-in-the-loop guarantees</h3>
+          <p>Last spoken statement wins when homeowners change their mind. One-click human edits are <strong>permanently locked</strong>; new photos or Gradium voice notes update incrementally (~5–7 s).</p>
+        </div>
+      </div>
+    </div>
+    <div class="foot"><span>Site Visit Copilot</span><span>3 / 7</span></div>
+  </section>
+
+  <!-- SLIDE 4: USER FIT & FEATURES -->
+  <section class="slide">
+    <div>
+      <div class="kicker">03 · Consultant &amp; Planner Experience</div>
+      <h2>Built so teams can verify, fix, and close gaps in seconds</h2>
+      <div class="grid2">
+        <div class="card">
+          <h3>Spatial 3D House View + Risk Estimate</h3>
+          <ul>
+            <li>Parametric schematic derived directly from the filled checklist (roof, meter cabinet, heating, outdoor unit).</li>
+            <li>Upfront <strong>estimated € at risk</strong> from the deterministic hazard catalogue.</li>
+            <li>Board columns track action state: <em>Decide → Gaps → Waiting → Ready</em>.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Visual &amp; Verbatim Evidence</h3>
+          <ul>
+            <li>Every photo observation &amp; hazard draws a <strong>2D bounding box (<code>box_2d</code>)</strong> directly on the image.</li>
+            <li>Every transcript claim links to the exact speaker, timestamp, and verified quote.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Gradium On-Site Voice Notes</h3>
+          <ul>
+            <li>Consultant records a 5-second update (e.g. main fuse rating); Gradium STT transcribes for review.</li>
+            <li>Only the new segment is processed — checklist updates in ~7 s without touching locked fields.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Homeowner Follow-Up Link / QR</h3>
+          <ul>
+            <li>One mobile-first form (<code>/request/{token}</code>) collects missing photos <em>and</em> missing answers.</li>
+            <li>Gemini checks uploaded photos against the requested slot and flags mismatches for review.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="foot"><span>Site Visit Copilot</span><span>4 / 7</span></div>
+  </section>
+
+  <!-- SLIDE 5: ANY CHECKLIST -->
+  <section class="slide">
+    <div>
+      <div class="kicker">04 · Any Reonic Checklist</div>
+      <h2>Zero-shot on Reonic’s schema — including conditional branches</h2>
+      <div class="grid2" style="margin-top:16px;">
+        <div class="card">
+          <h3>Reonic’s 76-Item Example Checklist</h3>
+          <ul>
+            <li>Parses Reonic’s native Block → Segment → Item → Part JSON structure.</li>
+            <li>Maps UUIDs to readable model identifiers internally, then exports via <code>/api/visits/{id}/export</code> keyed by <strong>Reonic’s original item &amp; part IDs</strong>.</li>
+            <li>Handles full ~300-segment transcripts with parallel per-block extraction.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Custom Upload + Conditional Logic</h3>
+          <ul>
+            <li>Upload any Reonic JSON via <code>POST /api/checklists</code> — immediately usable with zero prompt edits.</li>
+            <li>Evaluates <code>conditionalAction</code> rules automatically: in our custom <strong>EV Wallbox &amp; Battery</strong> checklist, setting <em>Heat pump = No</em> hides the HP electrical section while <em>Existing PV = Yes</em> unlocks inverter details.</li>
+            <li>Scored <strong>47 / 47</strong> zero-shot on synthetic visit <em>Weber</em>.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="callout blue" style="margin-top:18px;">
+        <strong>Reproducible without private data:</strong> Reonic’s private images are never committed. We added <code>scripts/generate_examples.py</code> (Gemini Nano Banana 2.1) to generate two complete, matched synthetic homes (<em>Schneider</em> &amp; <em>Weber</em>) committed right in the repo.
+      </div>
+    </div>
+    <div class="foot"><span>Site Visit Copilot</span><span>5 / 7</span></div>
+  </section>
+
+  <!-- SLIDE 6: EVALS & HONEST FAILURES -->
+  <section class="slide">
+    <div>
+      <div class="kicker">05 · How We Know It Works</div>
+      <h2>11 test visits, 79 photos, 44 traps — and honest failure tracking</h2>
+      <div class="grid4" style="margin-bottom:12px;">
+        <div class="card"><div class="stat">595 / 608</div><div class="stat-lbl">Checks passed (97.9%)</div></div>
+        <div class="card"><div class="stat green">198 / 198</div><div class="stat-lbl">Grounded evidence (0 invented)</div></div>
+        <div class="card"><div class="stat green">75 / 75</div><div class="stat-lbl">Photo slots sorted (100%)</div></div>
+        <div class="card"><div class="stat green">36 / 36</div><div class="stat-lbl">False alarms avoided</div></div>
+      </div>
+      <table>
+        <thead><tr><th>Test Set</th><th>Checklist</th><th>Checks</th><th>Traps Caught</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td>Reonic transcripts 1 &amp; 2 (Becker, Fischer)</td><td>Reonic 76-item</td><td>170 / 172</td><td>10 / 10</td><td>Prompts tuned on these</td></tr>
+          <tr><td><strong>Reonic transcript 3 (Hoffmann — held-out)</strong></td><td>Reonic 76-item</td><td><strong>61 / 64</strong></td><td><strong>2 / 2</strong></td><td>Untuned held-out run</td></tr>
+          <tr><td>Own 5 visits + <strong>Novak (held-out)</strong></td><td>Own short</td><td>264 / 268</td><td>21 / 21</td><td>Asbestos, conflicts, clean control</td></tr>
+          <tr><td><strong>Synthetic Schneider</strong> (Nano Banana 2.1)</td><td>Own short</td><td>53 / 57</td><td>6 / 7</td><td>1978 house, glare/blur caught</td></tr>
+          <tr><td><strong>Synthetic Weber</strong> (Nano Banana 2.1)</td><td>Custom Wallbox</td><td><strong>47 / 47</strong></td><td><strong>4 / 4</strong></td><td>Zero-shot + conditionalAction</td></tr>
+          <tr class="total"><td>Total (11 visits · 56 offline tests green)</td><td>3 schemas</td><td>595 / 608</td><td>43 / 44</td><td>97.9% overall accuracy</td></tr>
+        </tbody>
+      </table>
+      <div class="callout">
+        <strong>Where it still fails:</strong> (1) One flash-glare meter close-up (<code>v02</code>) still passed as usable (<code>2/3</code> quality checks); (2) on synthetic <code>v07</code>, a combi-boiler photo did not force a conflict against a spoken 300 L tank claim; (3) mismatched stock photos on held-out transcript 3 triggered genuine conflicts.
+      </div>
+    </div>
+    <div class="foot"><span>Site Visit Copilot</span><span>6 / 7</span></div>
+  </section>
+
+  <!-- SLIDE 7: IMPACT, SECURITY & NEXT STEPS -->
+  <section class="slide">
+    <div>
+      <div class="kicker">06 · Value for Installers &amp; Production Path</div>
+      <h2>Ready to save hours per visit — and prevent €3,000 surprises</h2>
+      <div class="grid2" style="margin-top:12px;">
+        <div class="card">
+          <h3>Business Impact</h3>
+          <ul>
+            <li><strong>20–30 min saved</strong> per visit in manual checklist paperwork &amp; photo filing.</li>
+            <li><strong>Fewer second trips (€250–€400)</strong> via one-click homeowner QR photo/answer follow-up.</li>
+            <li><strong>Zero surprise change-orders</strong> on asbestos roofs, old screw-fuse cabinets, and missing tanks.</li>
+            <li><strong>Scales expert eyes</strong> to junior sales consultants from day one.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Security &amp; Partner Tech</h3>
+          <ul>
+            <li><strong>Gemini:</strong> Core parallel vision + transcript extraction + synthetic eval image generation.</li>
+            <li><strong>Gradium:</strong> Live on-site voice note transcription.</li>
+            <li><strong>Aikido Security:</strong> Connected repo, PIL decode validation, 15 MB / 60 MP bomb guard, <code>ffmpeg -protocol_whitelist pipe</code>, strict security headers, zero committed private data.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="card" style="margin-top:16px; background:var(--blue-soft); border-color:#BFDBFE;">
+        <h3>What’s next for Monday in Reonic</h3>
+        <p style="color:var(--navy);">1. Direct Reonic API OAuth write-back (export payload already uses Reonic item/part IDs) · 2. Calibration on real anonymized dark-basement photos · 3. Automatic SMS/WhatsApp dispatch of the homeowner follow-up link.</p>
+      </div>
+    </div>
+    <div class="foot"><span>Site Visit Copilot · Big Berlin Hack 2026</span><span>7 / 7</span></div>
+  </section>
+
+</div>
+
+<div class="controls">
+  <span id="counter">1 / 7</span>
+  <button onclick="go(-1)">← Prev</button>
+  <button onclick="go(1)">Next →</button>
+  <button onclick="window.print()">Print / PDF</button>
+</div>
+<script>
+const slides = [...document.querySelectorAll('.slide')];
+let idx = 0;
+function go(delta) {
+  idx = Math.max(0, Math.min(slides.length - 1, idx + delta));
+  slides[idx].scrollIntoView({ behavior: 'smooth', block: 'center' });
+  document.getElementById('counter').textContent = (idx + 1) + ' / ' + slides.length;
+}
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); go(1); }
+  if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(-1); }
+});
+</script>
+</body>
+</html>

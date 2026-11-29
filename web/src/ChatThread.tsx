@@ -30,19 +30,48 @@ function isFollowUpForm(speaker: string): boolean {
   return speaker.toLowerCase().includes('follow-up')
 }
 
-function displaySpeaker(speaker: string, customerName: string): { name: string; initial: string; self: boolean; voice: boolean; form: boolean } {
+const CUSTOMER_TONE = { avatar: 'border border-emerald-200 bg-emerald-50 text-emerald-800', name: 'text-slate-600' }
+
+// A diarised transcript only knows "Speaker 1", "Speaker 2" …: nobody told us who the consultant is, so we do not
+// guess. Each voice gets its own colour and numbered avatar so the reader can still follow who says what.
+const NUMBERED_TONES = [
+  { avatar: 'border border-sky-200 bg-sky-50 text-sky-800', name: 'text-sky-700' },
+  { avatar: 'border border-emerald-200 bg-emerald-50 text-emerald-800', name: 'text-emerald-700' },
+  { avatar: 'border border-violet-200 bg-violet-50 text-violet-800', name: 'text-violet-700' },
+  { avatar: 'border border-amber-200 bg-amber-50 text-amber-800', name: 'text-amber-700' },
+]
+
+function numberedSpeaker(speaker: string): number | null {
+  const m = /^(?:speaker|sprecher)[\s_-]*(\d+)$/i.exec(speaker.trim())
+  return m ? Number(m[1]) : null
+}
+
+/** Two segments belong to different people when their roles differ, or when neither is the consultant and the labels differ. */
+function differentPerson(a: string, b: string): boolean {
+  const aSelf = isConsultantSpeaker(a)
+  if (aSelf !== isConsultantSpeaker(b)) return true
+  return !aSelf && a.trim().toLowerCase() !== b.trim().toLowerCase()
+}
+
+interface Who { name: string; initial: string; self: boolean; voice: boolean; form: boolean; tone: { avatar: string; name: string } }
+
+function displaySpeaker(speaker: string, customerName: string): Who {
   const self = isConsultantSpeaker(speaker)
   const voice = isVoiceNote(speaker)
   const form = isFollowUpForm(speaker)
   if (self) {
-    return { name: 'You', initial: 'Y', self: true, voice, form }
+    return { name: 'You', initial: 'Y', self: true, voice, form, tone: { avatar: 'bg-[#0B1A3C] text-white', name: 'text-[#1E4FD8]' } }
+  }
+  const n = numberedSpeaker(speaker)
+  if (n != null) {
+    return { name: speaker.trim(), initial: `S${n}`, self: false, voice, form, tone: NUMBERED_TONES[(Math.max(n, 1) - 1) % NUMBERED_TONES.length] }
   }
   const s = speaker.toLowerCase()
   const isGenericCustomer =
     s.startsWith('homeowner') || s.startsWith('customer') || s.startsWith('kunde') || s.startsWith('kundin') || s === 'speaker'
   const cleanCustomer = customerName.trim() || 'Homeowner'
   const name = isGenericCustomer ? cleanCustomer : speaker
-  return { name, initial: name.charAt(0).toUpperCase() || 'H', self: false, voice, form }
+  return { name, initial: name.charAt(0).toUpperCase() || 'H', self: false, voice, form, tone: CUSTOMER_TONE }
 }
 
 function renderHighlightedText(text: string, quote?: string | null) {
@@ -63,6 +92,7 @@ function renderHighlightedText(text: string, quote?: string | null) {
  * Messaging-app style transcript renderer.
  * - Customer messages appear on the left with their name & avatar.
  * - Your messages / voice notes appear on the right in crisp blue bubbles.
+ * - Unnamed voices ("Speaker 1", "Speaker 2") stay on the left, each with its own colour and numbered avatar.
  * - Supports scoped snippets (showing cited segments + immediate conversational context)
  *   as well as full visit conversations.
  */
@@ -120,7 +150,7 @@ export function ChatThread({
       const cur = segByIdx.get(idx)
       const prev = segByIdx.get(idx - 1)
       // Always pull the immediate question/prompt right before a cited answer if spoken by the other person
-      if (cur && prev && isConsultantSpeaker(prev.speaker) !== isConsultantSpeaker(cur.speaker)) {
+      if (cur && prev && differentPerson(prev.speaker, cur.speaker)) {
         keep.add(prev.idx)
       }
       for (let d = 1; d <= contextRadius; d++) {
@@ -185,11 +215,7 @@ export function ChatThread({
             <div className={`flex items-end gap-2 ${who.self ? 'flex-row-reverse' : 'flex-row'} ${isContextOnly ? 'opacity-75' : ''}`}>
               {/* Avatar */}
               <div
-                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold shadow-2xs ${
-                  who.self
-                    ? 'bg-[#0B1A3C] text-white'
-                    : 'border border-emerald-200 bg-emerald-50 text-emerald-800'
-                }`}
+                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold shadow-2xs ${who.tone.avatar}`}
                 title={seg.speaker}
               >
                 {who.voice ? <Mic size={11} /> : who.form ? <Smartphone size={11} /> : who.initial}
@@ -198,7 +224,7 @@ export function ChatThread({
               {/* Message bubble */}
               <div className={`max-w-[85%] min-w-0 ${who.self ? 'items-end' : 'items-start'} flex flex-col`}>
                 <div className={`mb-0.5 flex items-center gap-1.5 px-1 text-[10px] text-slate-400 ${who.self ? 'flex-row-reverse' : ''}`}>
-                  <span className={`font-semibold ${who.self ? 'text-[#1E4FD8]' : 'text-slate-600'}`}>{who.name}</span>
+                  <span className={`font-semibold ${who.tone.name}`}>{who.name}</span>
                   {who.voice && (
                     <span className="inline-flex items-center gap-0.5 rounded bg-indigo-50 px-1 py-0.2 text-[9px] font-semibold text-indigo-700">
                       <Mic size={8} />Voice note

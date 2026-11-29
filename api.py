@@ -26,8 +26,10 @@ from copilot import checklist as cl  # noqa: E402
 from copilot import overview  # noqa: E402
 from copilot import state  # noqa: E402
 from copilot import reonic  # noqa: E402
+from copilot import research  # noqa: E402
 from copilot import visits as store  # noqa: E402
 from copilot import voice  # noqa: E402
+from copilot.flags import risk_estimates  # noqa: E402
 from copilot.models import Visit, VisitResult  # noqa: E402
 from copilot.pipeline import correct_item, run_visit, unlock_item  # noqa: E402
 from copilot.providers.base import get_provider  # noqa: E402
@@ -120,6 +122,7 @@ def _overview(visit: Visit, checklist: cl.Checklist, result: VisitResult | None,
         "stage": overview.stage(report, result is not None, n_open, is_done, unread),
         "zones": report, "progress": overview.progress(report),
         "issues": overview.issues(report, result is not None, unread),
+        "house": overview.house_profile(checklist, result),
         "open_requests": n_open, "customer": name, "subtitle": rest,
         "added_at": store.added_at(visit), "analysed_at": result.created_at if result else None,
     }
@@ -130,7 +133,7 @@ def _payload(visit: Visit, result: VisitResult | None) -> dict:
     checklist = _checklist(visit)
     return {"visit": _public_visit(visit), "result": result.model_dump() if result else None, "score": score,
             "checklist": checklist.model_dump(), "overview": _overview(visit, checklist, result),
-            "item_zones": overview.item_zones(checklist)}
+            "item_zones": overview.item_zones(checklist), "risk_estimates": risk_estimates()}
 
 
 def _run(visit: Visit, provider_name: str | None = None, fresh: bool = False) -> VisitResult:
@@ -165,9 +168,28 @@ def status() -> dict:
         "default_provider": os.getenv("COPILOT_PROVIDER") or ("gemini" if os.getenv("GEMINI_API_KEY") else "fake"),
         "gemini": bool(os.getenv("GEMINI_API_KEY")),
         "gradium": voice.available(),
+        "tavily": research.available(),
         "clickhouse": bool(os.getenv("CLICKHOUSE_HOST")),
         "vonage": bool(os.getenv("VONAGE_API_KEY")),
     }
+
+
+class GuidanceBody(BaseModel):
+    code: str | None = None
+    query: str | None = None
+    context: str | None = None
+    fresh: bool = False
+
+
+@app.post("/api/guidance")
+def regulatory_guidance(body: GuidanceBody) -> dict:
+    """Real-time regulatory, safety, and grid-operator guidance for a flagged hazard via Tavily."""
+    try:
+        return research.lookup(code=body.code, query=body.query, context=body.context, fresh=body.fresh)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except research.ResearchError as e:
+        raise HTTPException(502, str(e))
 
 
 @app.get("/api/labels")

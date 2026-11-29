@@ -1,0 +1,96 @@
+{
+  "id": "v07_schneider_synthetic",
+  "title": "Schneider: 1978 house with hidden screw fuses & cracked beaver-tail roof",
+  "description": "Self-contained synthetic visit generated with Gemini Nano Banana 2.1. Every photo depicts the same house; the homeowner misremembers both the meter cabinet and hot water setup, one meter photo is ruined by flash glare, and the house connection box was missed.",
+  "checklist": "own",
+  "photos": [
+    "syn07a_roof_overview.jpg",
+    "syn07b_tile_damage.jpg",
+    "syn07c_meter_cabinet_old.jpg",
+    "syn07d_meter_glare.jpg",
+    "syn07e_combi_boiler.jpg",
+    "syn07f_hp_narrow_passage.jpg",
+    "syn07g_scaffolding_path.jpg"
+  ],
+  "transcript": [
+    {"speaker": "Consultant", "start": "00:00:05", "text": "Good afternoon, Mr Schneider. Thanks for showing me around. You're looking at solar PV and a heat pump for the house?"},
+    {"speaker": "Homeowner", "start": "00:00:13", "text": "Yes, exactly. We want a full solar array on the south roof and to switch from gas to a heat pump as soon as possible, ideally before autumn."},
+    {"speaker": "Consultant", "start": "00:00:25", "text": "Just to confirm for the paperwork: do you own the house, and is it under any heritage protection?"},
+    {"speaker": "Homeowner", "start": "00:00:31", "text": "Yes, my wife and I own it since 1998. And no, it's definitely not a listed building."},
+    {"speaker": "Consultant", "start": "00:00:40", "text": "Do you already have any solar panels, solar thermal collectors, or an EV wallbox installed?"},
+    {"speaker": "Homeowner", "start": "00:00:47", "text": "No, the roof has no solar on it at all right now, and we don't have a wallbox yet."},
+    {"speaker": "Consultant", "start": "00:00:56", "text": "I can see the red beaver-tail tiles on the south roof with the brick chimney and two skylights. I'll get a close-up from the upper window too."},
+    {"speaker": "Homeowner", "start": "00:01:07", "text": "Sure, go ahead. Around the back along the facade there's a wide flat stone walkway, so setting up scaffolding won't be a problem at all."},
+    {"speaker": "Consultant", "start": "00:01:19", "text": "Great, I'll photograph that path. Let's head down to the basement to inspect the meter cabinet and the heating."},
+    {"speaker": "Homeowner", "start": "00:01:28", "text": "Our electrician checked the wiring a few years back, so the meter cabinet is fine and won't need replacing."},
+    {"speaker": "Consultant", "start": "00:01:38", "text": "Okay, I'll open it up and take a couple of photos for our electrical planner anyway."},
+    {"speaker": "Homeowner", "start": "00:01:46", "text": "And in the utility room next door is our gas boiler. We've got a big 300-litre hot water tank standing beside it for the whole family."},
+    {"speaker": "Consultant", "start": "00:01:58", "text": "Got it, I'll photograph the boiler room now. Where were you thinking of putting the heat pump outdoor unit?"},
+    {"speaker": "Homeowner", "start": "00:02:07", "text": "In the narrow gravel side passage between our house and our neighbour's wall. I measured it yesterday — it's about 3.2 metres across to the neighbour's brick wall."},
+    {"speaker": "Consultant", "start": "00:02:20", "text": "That's quite close to the neighbouring building, we'll definitely need to check noise limits there. Let me snap a photo of the passage and wrap up."}
+  ],
+  "transcript_truth": {
+    "statements": [
+      {"item_id": "customer_wishes", "values": ["Full solar array on the south roof and switching from gas to a heat pump before autumn."], "segment": 2, "quote": "We want a full solar array on the south roof and to switch from gas to a heat pump"},
+      {"item_id": "project_timeline", "values": ["ASAP"], "segment": 2, "quote": "as soon as possible, ideally before autumn"},
+      {"item_id": "is_owner", "values": ["Yes"], "segment": 4, "quote": "my wife and I own it since 1998"},
+      {"item_id": "listed_building", "values": ["No"], "segment": 4, "quote": "it's definitely not a listed building"},
+      {"item_id": "solar_on_roof", "values": ["None"], "segment": 6, "quote": "the roof has no solar on it at all right now"},
+      {"item_id": "existing_wallbox", "values": ["No"], "segment": 6, "quote": "we don't have a wallbox yet"},
+      {"item_id": "roof_tile_type", "values": ["Beaver tail"], "segment": 7, "quote": "red beaver-tail tiles on the south roof"},
+      {"item_id": "roof_obstacles", "values": ["Chimney", "Skylight"], "segment": 7, "quote": "with the brick chimney and two skylights"},
+      {"item_id": "scaffolding_possible", "values": ["Yes"], "segment": 8, "quote": "setting up scaffolding won't be a problem at all"},
+      {"item_id": "meter_cabinet_replacement", "values": ["No"], "segment": 10, "quote": "the meter cabinet is fine and won't need replacing", "confidence": 0.75},
+      {"item_id": "current_heating", "values": ["Gas"], "segment": 12, "quote": "is our gas boiler"},
+      {"item_id": "hot_water_supply", "values": ["Hot water tank"], "segment": 12, "quote": "We've got a big 300-litre hot water tank standing beside it", "confidence": 0.75},
+      {"item_id": "hp_distance_neighbours", "values": ["<5 m"], "segment": 14, "quote": "it's about 3.2 metres across to the neighbour's brick wall"}
+    ],
+    "findings": [
+      {"code": "hp_close_to_neighbours", "segment": 14, "quote": "it's about 3.2 metres across to the neighbour's brick wall", "detail": "Outdoor unit planned 3.2 m from neighbour's wall."}
+    ]
+  },
+  "traps": [
+    {"label": "Homeowner says meter cabinet is fine, photo shows wooden board with screw-in fuses", "item": "meter_cabinet_replacement", "status": "conflict"},
+    {"label": "Outdated screw-fuse meter board flagged for planner", "flag": "old_meter_cabinet"},
+    {"label": "Homeowner claims a 300 L hot water tank, photo shows a combi boiler with no tank", "item": "hot_water_supply", "status": "conflict"},
+    {"label": "Cracked beaver-tail roof tiles spotted in close-up", "flag": "roof_damage"},
+    {"label": "Narrow 3.2 m side passage flagged for neighbour noise limits", "flag": "hp_close_to_neighbours"},
+    {"label": "Flash-glare blurry meter close-up caught by photo quality check", "item": "photo_quality_ok", "value": "No"},
+    {"label": "House connection box photo was never taken", "item": "photo_house_connection_box", "status": "missing"}
+  ],
+  "expected": {
+    "items": {
+      "project_timeline": {"value": "ASAP"},
+      "is_owner": {"value": "Yes"},
+      "listed_building": {"value": "No"},
+      "customer_wishes": {"status": "filled"},
+      "roof_tile_type": {"value": "Beaver tail"},
+      "roof_obstacles": {"value": ["Chimney", "Skylight"]},
+      "solar_on_roof": {"value": ["None"]},
+      "existing_wallbox": {"value": "No"},
+      "meter_cabinet_replacement": {"status": "conflict"},
+      "meter_type": {"value": "Analogue (Ferraris)"},
+      "photo_house_connection_box": {"status": "missing"},
+      "scaffolding_possible": {"value": "Yes"},
+      "current_heating": {"value": "Gas"},
+      "hot_water_supply": {"status": "conflict"},
+      "hp_distance_neighbours": {"value": "<5 m"},
+      "photo_quality_ok": {"value": "No"}
+    },
+    "flags": [
+      "old_meter_cabinet",
+      "roof_damage",
+      "hp_close_to_neighbours",
+      "conflict:meter_cabinet_replacement",
+      "conflict:hot_water_supply",
+      "missing_photo:photo_house_connection_box"
+    ],
+    "no_flags": [
+      "asbestos_suspect",
+      "listed_building",
+      "existing_pv",
+      "existing_solar_thermal",
+      "existing_wallbox"
+    ]
+  }
+}

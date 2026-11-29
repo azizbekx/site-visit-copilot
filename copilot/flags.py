@@ -5,6 +5,8 @@ the prompts, so the prompt and the rules can never drift apart.
 """
 from __future__ import annotations
 
+import re
+
 from .checklist import Checklist
 from .models import Evidence, Finding, Flag, ItemAnswer, PhotoReading, TranscriptReading
 
@@ -97,6 +99,22 @@ FINDINGS: dict[str, dict] = {
     },
 }
 
+# what a second trip to the site costs; counted once per visit, however many photos are missing
+SECOND_VISIT_EUR = (250, 400)
+_EUR_RANGE = re.compile(r"€([\d,]+)–€([\d,]+)")
+
+
+def risk_estimates() -> dict:
+    """Euro ranges behind the app's "estimated cost at risk" figure, read from the catalogue's own impact text,
+    so the total cannot drift from what the planner is shown per hazard. Typical-case guesses, not quotes."""
+    hazards = {}
+    for code, spec in FINDINGS.items():
+        m = _EUR_RANGE.search(spec.get("impact", ""))
+        if m:
+            hazards[code] = [int(m.group(1).replace(",", "")), int(m.group(2).replace(",", ""))]
+    return {"hazards": hazards, "second_visit": list(SECOND_VISIT_EUR)}
+
+
 # a hazard seen in one source is dropped when the reconciled checklist answer contradicts it
 OVERRULED_BY = {"no_hot_water_tank": ("storage tank", "hot water tank")}
 
@@ -170,7 +188,7 @@ def build_flags(
                 flags.append(Flag(code=f"missing_photo:{item.id}", level="medium", item_id=item.id,
                                   text=f"Missing photo: {item.label}",
                                   advice="Ask the consultant or the homeowner for this photo.",
-                                  impact="Avoid €250–€400 second visit"))
+                                  impact=f"Avoid €{SECOND_VISIT_EUR[0]}–€{SECOND_VISIT_EUR[1]} second visit"))
             else:
                 flags.append(Flag(code=f"missing_info:{item.id}", level="medium", item_id=item.id,
                                   text=f"Missing information: {item.label}",

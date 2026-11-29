@@ -1,0 +1,87 @@
+{
+  "id": "v08_weber_wallbox_custom",
+  "title": "Weber: EV wallbox + battery retrofit (custom Reonic checklist)",
+  "description": "Self-contained synthetic visit running zero-shot on a generated Reonic-schema electricalOffer checklist with conditionalAction branches. Photos generated with Gemini Nano Banana 2.1.",
+  "checklist": "wallbox_battery",
+  "photos": [
+    "syn08a_modern_cabinet.jpg",
+    "syn08b_hak_50a.jpg",
+    "syn08c_garage_wall.jpg",
+    "syn08d_battery_wall.jpg",
+    "syn08e_roof_pv.jpg"
+  ],
+  "transcript": [
+    {"speaker": "Consultant", "start": "00:00:04", "text": "Hello Ms Weber, thanks for having me over. You already have solar on the roof and want to add an EV charger and a home battery, right?"},
+    {"speaker": "Homeowner", "start": "00:00:13", "text": "Yes, exactly. We own the house and live here full time. We definitely want an EV wallbox in the garage and a home battery storage in the cellar, ideally in 2-3 months."},
+    {"speaker": "Consultant", "start": "00:00:27", "text": "Are you planning a heat pump as well right now, or just the wallbox and battery?"},
+    {"speaker": "Homeowner", "start": "00:00:33", "text": "No heat pump for now, our heating is still pretty new — just the wallbox and battery."},
+    {"speaker": "Consultant", "start": "00:00:41", "text": "Great, then we can skip the heat pump electrical section. Tell me about the existing PV system on your roof."},
+    {"speaker": "Homeowner", "start": "00:00:48", "text": "Yes, we have an 8.4 kWp PV array installed in 2021 with a Fronius Symo 8.2 inverter down in the utility room."},
+    {"speaker": "Consultant", "start": "00:01:00", "text": "What charging power do you want for the wallbox, and roughly what battery size were you thinking of?"},
+    {"speaker": "Homeowner", "start": "00:01:08", "text": "An 11 kW wallbox is plenty for our car, and around 10 kWh for the battery. We'd love surplus solar charging so the car charges from the roof first."},
+    {"speaker": "Consultant", "start": "00:01:22", "text": "Down here in the basement the meter cabinet looks brand new — modern DIN-rail breakers, digital meter and a spare meter slot, so no cabinet replacement needed."},
+    {"speaker": "Homeowner", "start": "00:01:34", "text": "Good to hear! And the house connection box right next to it is fused at 3 x 50 A."},
+    {"speaker": "Consultant", "start": "00:01:42", "text": "Perfect, I photographed both the open cabinet and the 3 x 50 A house connection box. How long is the cable route from the meter cabinet out to the garage wall?"},
+    {"speaker": "Homeowner", "start": "00:01:52", "text": "We measured along the basement ceiling and through to the garage — about 14 metres total."},
+    {"speaker": "Consultant", "start": "00:02:01", "text": "I've marked the wallbox spot on the garage wall and photographed the space beside the Fronius inverter for the battery. I still need to grab a photo of the cable route corridor later."}
+  ],
+  "transcript_truth": {
+    "statements": [
+      {"item_id": "ownership", "values": ["Owner and primary residence"], "segment": 2, "quote": "We own the house and live here full time"},
+      {"item_id": "customer_plans_an_ev_wallbox", "values": ["Yes"], "segment": 2, "quote": "We definitely want an EV wallbox in the garage"},
+      {"item_id": "customer_plans_a_home_battery_storage", "values": ["Yes"], "segment": 2, "quote": "and a home battery storage in the cellar"},
+      {"item_id": "when_should_the_project_be_carried_out", "values": ["In 2-3 months"], "segment": 2, "quote": "ideally in 2-3 months"},
+      {"item_id": "customer_plans_a_heat_pump_as_well", "values": ["No"], "segment": 4, "quote": "No heat pump for now"},
+      {"item_id": "existing_pv_system_on_site", "values": ["Yes"], "segment": 6, "quote": "we have an 8.4 kWp PV array installed in 2021"},
+      {"item_id": "customer_existing_pv_size_and_inverter", "values": ["8.4 kWp PV array (2021), Fronius Symo 8.2 inverter"], "segment": 6, "quote": "8.4 kWp PV array installed in 2021 with a Fronius Symo 8.2 inverter"},
+      {"item_id": "desired_wallbox_charging_power", "values": ["11 kW"], "segment": 8, "quote": "An 11 kW wallbox is plenty for our car"},
+      {"item_id": "desired_battery_capacity_kwh", "values": ["10 kWh"], "segment": 8, "quote": "around 10 kWh for the battery"},
+      {"item_id": "other_customer_wishes", "values": ["Surplus solar charging so the car charges from the roof first."], "segment": 8, "quote": "We'd love surplus solar charging so the car charges from the roof first"},
+      {"item_id": "meter_cabinet_replacement_needed", "values": ["No"], "segment": 9, "quote": "no cabinet replacement needed"},
+      {"item_id": "electricity_meter_type", "values": ["Digital"], "segment": 9, "quote": "digital meter"},
+      {"item_id": "main_fuse_rating_at_house_connection", "values": ["3 x 50 A"], "segment": 10, "quote": "fused at 3 x 50 A"},
+      {"item_id": "customer_cable_route_length_m", "values": ["14 m"], "segment": 12, "quote": "about 14 metres total"}
+    ],
+    "findings": [
+      {"code": "existing_pv", "segment": 6, "quote": "we have an 8.4 kWp PV array installed in 2021", "detail": "Existing 8.4 kWp PV array on site."}
+    ]
+  },
+  "traps": [
+    {"label": "Conditional heat pump segment hidden automatically when heat pump = No", "item": "customer_wants_separate_heat_pump", "status": "skipped"},
+    {"label": "Conditional existing-PV details unlocked when existing PV = Yes", "item": "customer_existing_pv_size_and_inverter", "status": "filled"},
+    {"label": "Existing PV system on roof flagged for inverter/feed-in coordination", "flag": "existing_pv"},
+    {"label": "Missing required cable route photo flagged on conditional Wallbox segment", "item": "wallbox_cable_route_to_garage", "status": "missing"}
+  ],
+  "expected": {
+    "items": {
+      "ownership": {"value": "Owner and primary residence"},
+      "when_should_the_project_be_carried_out": {"value": "In 2-3 months"},
+      "customer_plans_an_ev_wallbox": {"value": "Yes"},
+      "customer_plans_a_home_battery_storage": {"value": "Yes"},
+      "customer_plans_a_heat_pump_as_well": {"value": "No"},
+      "existing_pv_system_on_site": {"value": "Yes"},
+      "customer_existing_pv_size_and_inverter": {"contains": ["8.4", "Fronius"]},
+      "meter_cabinet_replacement_needed": {"value": "No"},
+      "electricity_meter_type": {"value": "Digital"},
+      "main_fuse_rating_at_house_connection": {"contains": ["50"]},
+      "desired_wallbox_charging_power": {"value": "11 kW"},
+      "customer_cable_route_length_m": {"contains": ["14"]},
+      "desired_battery_capacity_kwh": {"contains": ["10"]},
+      "open_meter_cabinet": {"status": "filled"},
+      "house_connection_box": {"status": "filled"},
+      "planned_wallbox_mounting_wall": {"status": "filled"},
+      "wallbox_cable_route_to_garage": {"status": "missing"},
+      "indoor_battery_storage_spot": {"status": "filled"},
+      "customer_wants_separate_heat_pump": {"status": "skipped"}
+    },
+    "flags": [
+      "existing_pv",
+      "missing_photo:wallbox_cable_route_to_garage"
+    ],
+    "no_flags": [
+      "old_meter_cabinet",
+      "asbestos_suspect",
+      "existing_wallbox"
+    ]
+  }
+}

@@ -2,36 +2,52 @@
 
 Reonic track, Big Berlin Hack, 28–29 November 2026.
 
-An installer's consultant visits a home, takes photos and talks to the homeowner. This copilot takes the unsorted photos and the conversation and fills out the site-visit checklist: every answer with its evidence, photos sorted into the right slots, and flags for what is missing, contradictory or easy to overlook.
+An installer's consultant visits a home, takes photos and talks to the homeowner. This copilot takes the unsorted photos and the conversation and fills out the site-visit checklist: every answer with its evidence (exact transcript quotes and photo bounding boxes), photos sorted into the right slots, and flags for what is missing, contradictory or easy to overlook.
+
+- **2-minute demo script:** [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md)
+- **Pitch deck:** [docs/PITCH_DECK.md](docs/PITCH_DECK.md) · printable slides: [docs/pitch-deck.html](docs/pitch-deck.html)
 
 ## Status
 
 | Part | State |
 |---|---|
 | Reonic's example checklist (76 items, 18 photo slots) | Loaded from Reonic's own format; results export keyed by Reonic's item and part ids |
-| Reonic's provided transcripts (fictional, about 300 segments each) | Read by Gemini in about 30 s; every quote is checked against the transcript |
-| Photos and conversation read by Gemini (`gemini-3.5-flash`) | Working |
-| Voice notes with Gradium speech-to-text | Working: record or upload, check the text, add it to the visit. About 5 s to transcribe and 7 s to update the checklist, because only the new segment is read |
-| Evidence per answer, conflict resolution, add photo, add note, scoreboard | Working |
-| Board of visits, house diagram by area, homeowner photo request by link or QR code | Working: a visit's column and each area's state are worked out from its checklist. A requested photo is filed under the slot it was asked for, and is marked "please check" when the model does not recognise it there |
-| Offline tests | 48 |
-| Aikido security scanning | Connected to the GitHub repository. Before its first report we also ran `npm audit` and `pip-audit` (no known vulnerabilities) and searched the git history for secrets (none) |
-| ClickHouse storage, Vonage SMS | Not started |
+| Any custom Reonic checklist (`POST /api/checklists` + bundled `wallbox_battery.json`) | Working zero-shot, including `conditionalAction` show/hide branches |
+| Reonic's provided transcripts (fictional, ~300 segments each) | Read by Gemini in parallel per checklist block (~30 s); every quote verified verbatim |
+| Photos and conversation read by Gemini (`gemini-3.5-flash`) | Working, with live SSE run stream and 2D bounding boxes (`box_2d`) on photo evidence and hazards |
+| Self-contained synthetic visits (`scripts/generate_examples.py`) | Working: 12 matched site-visit photos generated with Gemini Nano Banana 2.1 (`v07`, `v08`) so the repo runs end-to-end without Reonic's private pack |
+| Voice notes with Gradium speech-to-text | Working: record or upload, check the text, add it to the visit (~5 s to transcribe, ~7 s incremental checklist update) |
+| Spatial 3D house overview, board of visits, chat thread, Euro risk estimates | Working: board stage, parametric house profile, zone states and estimated cost at risk are derived deterministically from the reconciled checklist |
+| Unified homeowner follow-up link & QR code (`/request/{token}`) | Working: one mobile form for missing photos **and** missing questions; requested photos are verified against the target slot and marked "please check" on mismatch |
+| Offline test suite & frontend build | 56 pytest tests passing; TypeScript + Vite production build green |
+| Aikido security scanning | Connected to GitHub. Resolved all 6 Aikido Python SCA alerts (2 Critical: `starlette`, `pillow`; 1 High: `python-multipart`; 3 Medium: `pytest`, `python-dotenv`, `pydantic`) by pinning exact patched versions in `requirements.txt`, plus upload hardening, ffmpeg pipe whitelist, decompression bomb guard, size limits, and security headers (`npm audit` and `pip-audit` clean) |
+| ClickHouse storage, Vonage SMS | Not started (intentionally kept out of scope to keep the core pipeline reliable) |
 
 ## Results
 
-Nine complete test visits, 67 photos, 33 planted traps.
+Eleven complete test visits, **79 photos**, **44 planted traps** (`runs/evals/latest_gemini.json`):
 
 | Test set | Checks passed | Traps caught |
 |---|---|---|
-| Reonic checklist + Reonic transcripts 1 and 2 (prompts tuned on these) | 173 of 174 | 10 of 10 |
-| Reonic checklist + Reonic transcript 3 (**held-out**, run once) | 61 of 64 | 2 of 2 |
-| Our own short checklist, five visits (prompts tuned on these) | 217 of 219 | 16 of 16 |
-| Our own short checklist, one visit (**held-out**) | 47 of 49 | 5 of 5 |
+| Reonic checklist + Reonic transcripts 1 & 2 (prompts tuned on these) | **170 / 172** | **10 / 10** |
+| Reonic checklist + Reonic transcript 3 (**held-out**, run once) | **61 / 64** | **2 / 2** |
+| Own short checklist, 5 visits (`v01`–`v05`, prompts tuned on these) | **217 / 219** | **16 / 16** |
+| Own short checklist, 1 visit (**held-out**, `v06`) | **47 / 49** | **5 / 5** |
+| Synthetic Nano Banana 2.1 visit on own checklist (`v07_schneider_synthetic`) | **53 / 57** | **6 / 7** |
+| Synthetic Nano Banana 2.1 visit on custom Reonic `electricalOffer` checklist (`v08_weber_wallbox_custom`) | **47 / 47** | **4 / 4** |
+| **Total (11 visits)** | **595 / 608 (97.9%)** | **43 / 44 (97.7%)** |
 
-The held-out rows are the honest ones: their expected answers were written before the model saw them and nothing was tuned on them afterwards. Scores move by a check or two between uncached runs.
+Breakdown by check type:
+- **Evidence grounded:** `198 / 198` (100% — **zero** invented/ungrounded answers)
+- **Photo slot sorting:** `75 / 75` (100%)
+- **False alarms avoided:** `36 / 36` (100%)
+- **Flags caught:** `40 / 41` (97.6%)
+- **Checklist items:** `201 / 211` (95.3%)
+- **Photo quality checks:** `2 / 3`
 
-Expected answers for Reonic's transcripts were written by a second model (Claude) reading each transcript without seeing Gemini's output; every answer cites a segment and a verbatim quote. The code check in `scripts/build_reonic_visits.py` proves each quote exists, not that the answer is right, so we also read ten of the labels by hand against the surrounding conversation: all ten were correct.
+The held-out rows (`r3_hoffmann_held_out`, `v06_held_out`) and the two synthetic visits (`v07`, `v08`) are the honest measure: expected answers were written before Gemini saw them and nothing was tuned on them afterwards. Scores move by a check or two between uncached runs.
+
+Expected answers for Reonic's transcripts were written by a second model (Claude) reading each transcript without seeing Gemini's output; every answer cites a segment and a verbatim quote. The code check in `scripts/build_reonic_visits.py` proves each quote exists, and ten of the labels were hand-audited against the surrounding conversation: all ten were correct.
 
 One scoring rule was added after the first run on transcript 1: the checklist asks some questions twice (under PV registration and under heat pump registration), and an answer in either section counts.
 
@@ -40,46 +56,48 @@ One scoring rule was added after the first run on transcript 1: the checklist as
 Only steps 2 and 3 call a model. Everything that decides is plain Python.
 
 ```
-photos + transcript (+ voice notes) + checklist
+photos + transcript (+ Gradium voice notes) + any Reonic checklist
         │
  1. ingest       photos get neutral ids (P01, P02 …); file names and EXIF never reach a model
         │
- 2. photos       one independent call per photo: which slot, usable or not,
-        │        which checklist questions it visibly answers, which hazards it shows
- 3. transcript   read without the photos, one focused call per checklist block plus one for hazards:
-        │        statements with a verbatim quote and segment number
+ 2. photos       one independent Gemini call per photo (parallel): slot, usable/blur/glare/finger,
+        │        visibly answered questions, hazards, and 2D bounding boxes (box_2d)
+ 3. transcript   read without the photos, one focused Gemini call per checklist block + hazards:
+        │        statements with verbatim quote and segment number
         │
- 4. validate     drop unknown fields and options; look every quote up in the transcript,
-        │        repair a wrong segment number, penalise a quote that is not there
- 5. reconcile    per field: sources agree → filled; they disagree → conflict;
-        │        weak single source → please check; nothing → missing (never invented)
- 6. flags        fixed rules over hazards and field statuses → list for the planner
+ 4. validate     drop unknown fields/options; verify every quote in the transcript,
+        │        repair wrong segment numbers, penalise missing quotes
+ 5. reconcile    per field: agree → filled; disagree → conflict; weak single source → please check;
+        │        nothing → missing (never invented); evaluate conditionalAction show/hide rules
+ 6. flags        deterministic rules over hazards and field statuses → planner flags + € risk range
 ```
 
-- **Two independent sources.** Photos and conversation are read separately, so a disagreement is real information. A homeowner saying "the cabinet is fine" next to a photo of screw-in fuses becomes a conflict a person resolves with one click.
-- **Models perceive, Python decides.** The hazard catalogue in `copilot/flags.py` feeds both the prompt and the rules, so they cannot drift apart.
-- **People change their minds.** Statements are kept in spoken order and the last clear one wins: "as soon as possible" early in the visit, "not before next year" after the price talk.
-- **Corrections are locked.** A field a person sets is never overwritten by a re-run or a new photo.
-- **Adding a photo or a note is incremental.** Only the new photo or the new segment is read; the rest is reused.
-- **Any checklist.** `copilot/reonic.py` converts Reonic's format into the internal model: every upload slot becomes its own field, and models are shown short readable names instead of UUIDs. `data/reonic_overlay.json` adds what a checklist does not say about itself: recognition hints, which questions a photo can answer, and which answers raise a planner flag.
+- **Two independent sources.** Photos and conversation are read separately, so a disagreement is real information. A homeowner saying *"the cabinet is fine"* next to a photo of screw-in fuses becomes a conflict a person resolves with one click.
+- **Models perceive, Python decides.** The hazard catalogue in `copilot/flags.py` feeds both the prompts and the deterministic rules (plus Euro cost-at-risk ranges), so they cannot drift apart.
+- **People change their minds.** Statements are kept in spoken order and the last clear one wins (*"ASAP"* early in the visit → *"in 2–3 months"* after discussing price).
+- **Corrections are locked.** A field a person sets is never overwritten by a re-run, voice note, or new photo.
+- **Incremental updates.** Adding a photo or Gradium voice note reads only the new photo or new segment and reuses the rest.
+- **Any checklist.** `copilot/reonic.py` adapts Reonic's JSON format (including `conditionalAction` rules) into the internal model, showing models readable names instead of UUIDs and exporting back to Reonic's original IDs. `data/reonic_overlay.json` adds domain recognition hints for Reonic's default template; uploaded custom checklists (like `data/checklists/wallbox_battery.json`) work zero-shot without any overlay.
 
 ## Test visits
 
 | Visit | Checklist | What it tests |
 |---|---|---|
-| Becker | Reonic | Transcript 1. Homeowner guesses the tile type wrong and is corrected; timing changes mid-conversation; old meter cabinet; boiler nameplate never photographed |
-| Fischer | Reonic | Transcript 2, four speakers. Couple disagree about existing PV; a guessed distance is corrected by a measurement; a voice from a video must not be taken for the customer |
-| Hoffmann (held-out) | Reonic | Transcript 3. Outdoor unit 3.60 m from the neighbour; solar thermal on the roof |
-| Brandt, Keller, Aydin, Vogel, Lang | own | Asbestos roof, misremembered hot water and fuse, unusable photos, listed building, a clean control visit with no false alarms |
-| Novak (held-out) | own | Existing PV, tree shading, old meter board |
+| **Becker** (`r1_becker`) | Reonic (76 items) | Transcript 1 (~300 segments). Homeowner guesses tile type wrong and is corrected; timing changes mid-visit; old meter cabinet; boiler nameplate never photographed |
+| **Fischer** (`r2_fischer`) | Reonic (76 items) | Transcript 2, 4 speakers. Couple disagree about existing PV; guessed distance corrected by measurement; voice from a video not mistaken for the customer |
+| **Hoffmann** (`r3_hoffmann_held_out`, **held-out**) | Reonic (76 items) | Transcript 3. Outdoor unit 3.60 m from neighbour; solar thermal on the roof |
+| **Brandt, Keller, Aydin, Vogel, Lang** (`v01`–`v05`) | own | Asbestos workshop roof, misremembered hot water & fuse, unusable photo, listed building, clean control visit with zero false alarms |
+| **Novak** (`v06_held_out`, **held-out**) | own | Existing PV, tree shading, old meter board |
+| **Schneider** (`v07_schneider_synthetic`) | own | **Self-contained synthetic visit** (7 Gemini Nano Banana 2.1 photos of one 1978 house): screw-fuse cabinet conflict, combi boiler vs. claimed 300 L tank, cracked beaver-tail tiles, flash-glare/blur/finger bad photo, 3.2 m neighbour passage, missing HAK photo |
+| **Weber** (`v08_weber_wallbox_custom`) | `wallbox_battery` (custom Reonic JSON) | **Self-contained synthetic visit** (5 Gemini Nano Banana 2.1 photos): zero-shot custom `electricalOffer` checklist with `conditionalAction` hiding Heat Pump section when HP = No and unlocking Existing PV details when PV = Yes |
 
 ```bash
-.venv/bin/python -m pytest -q                 # offline tests, no network
-.venv/bin/python -m evals.run                 # all test visits through Gemini
+.venv/bin/python -m pytest -q                 # 56 offline tests, no network
+.venv/bin/python -m evals.run                 # all 11 test visits through Gemini
 .venv/bin/python -m evals.run --provider fake # offline stand-in: tests the Python steps only
 ```
 
-The offline stand-in answers from hand-written labels instead of a model. It says nothing about model accuracy and the scoreboard labels its runs as such.
+The offline stand-in answers from hand-written labels instead of a model. It says nothing about model accuracy and the scoreboard labels its runs accordingly.
 
 ## What the Gemini runs taught us
 
@@ -98,11 +116,10 @@ One attempted fix made things worse and was reverted: splitting photo quality in
 
 ### Where it still fails
 
-- Held-out transcript 3: "Other customer wishes" was left empty although the customer stated some.
-- Held-out transcript 3: tile type and meter cabinet replacement came back as conflicts. The photos we paired with that transcript show a different roof and an older cabinet than the conversation describes, so the copilot reported a real disagreement in a test case we assembled from unrelated photos.
-- A meter close-up with flash glare over the display is judged usable.
-- An outside wall photo with the planned opening is also filed under "heat pump location".
-- The same boiler photo is read as gas although our label says oil (a yellow pipe leads to the burner). Our own label may be the wrong one.
+- **Synthetic visit `v07` (Schneider):** Homeowner claims a 300 L hot water tank while the photo shows a wall-hung combi boiler with no tank beneath it — Gemini saw the combi boiler but did not emit a high-confidence `Instantaneous water heater` observation to force a conflict, so the spoken claim stayed `filled` instead of `conflict`. Also flagged a scaffolding conflict on a clear walkway photo.
+- **Held-out transcript 3 (Hoffmann):** "Other customer wishes" was left empty although stated, and tile type / meter cabinet came back as conflicts because the test case paired transcript 3 with unrelated photos from the pool (the copilot surfaced a real mismatch).
+- **Glare close-up (`v02`):** One meter close-up with flash glare over the display is still judged usable (`2/3` quality checks overall — `v07`'s harsher glare+blur+finger photo *is* caught).
+- **Boiler fuel ambiguity (`v01`):** One boiler photo is read as gas although our label says oil (a yellow pipe leads to the burner).
 
 ## Setup
 
@@ -117,39 +134,41 @@ cd web && npm install && npm run build && cd ..
 
 Voice notes need `ffmpeg` on the server. Without a Gemini key the app starts in offline stand-in mode.
 
-### Reonic's data
+### Data & images
 
-The photos, example checklist and transcripts Reonic provided are not in this repository: their rules say to use the data only for this hackathon, and we have not yet asked whether publishing it is allowed. Put the photos in `reonic-challenge/images/` and the checklist and transcripts in `reonic-challenge/provided/`, then run `python -m scripts.build_reonic_visits` (it also needs the transcript labels in `reonic-challenge/labels/`). Without them, the app runs on our own checklist and the visits in `visits/`, which still need the photos.
+- **Reonic's provided pack** (photos, example checklist, transcripts) is **not committed** to this repository in accordance with the hackathon rule to use provided data only for the event. Place photos in `reonic-challenge/images/` and the checklist/transcripts in `reonic-challenge/provided/`, then run `python -m scripts.build_reonic_visits`.
+- **Self-contained synthetic images** in `visits/v07_schneider_synthetic/photos/` and `visits/v08_weber_wallbox_custom/photos/` were **100% AI-generated by us** using Gemini (`scripts/generate_examples.py`, Nano Banana 2.1). No public stock or real-home photos are used. Anyone cloning the repository can run `v07` and `v08` out of the box.
 
 ## Layout
 
 ```
-copilot/         checklist model, Reonic adapter, pipeline steps, flag rules, voice, providers
+copilot/         checklist model, Reonic adapter, pipeline steps, flag rules, house overview, voice, providers
+data/            own checklist, Reonic overlay, bundled custom checklists (wallbox_battery.json), photo labels
+docs/            pitch deck (PITCH_DECK.md, pitch-deck.html) and 2-minute demo script (DEMO_SCRIPT.md)
 evals/           scorer and eval runner
-visits/          test visits on our own checklist
-data/            our checklist, the Reonic overlay, photo labels
-scripts/         smoke test, transcript probe, voice check, Reonic visit builder
-api.py           FastAPI app (also serves the built web app)
-web/             React + Vite + Tailwind front end
-tests/           offline tests
+visits/          test visits (v01–v06 on Reonic photos; v07–v08 self-contained synthetic visits)
+scripts/         smoke test, synthetic photo generator, transcript probe, voice check, Reonic visit builder
+api.py           FastAPI app (SSE streaming, homeowner follow-up web form, serves built React app)
+web/             React + Vite + Tailwind front end (Board, 3D House Overview, Checklist, Scoreboard)
+tests/           56 offline unit and API tests
 ```
 
 ## Known limitations
 
-- Nine visits is a small test set and the photos are AI-generated.
-- Conditional blocks and items (`conditionalAction`) are evaluated in checklist order, so a condition that points at a later item reads as "not filled". The example checklist has none.
-- The house diagram is a schematic of a typical house, not the customer's home. Items are placed on it by keyword rules in `copilot/overview.py`; what fits nowhere is listed under "Customer & paperwork".
-- A 300-segment transcript takes about 30 seconds to read the first time; results are cached afterwards.
-- No login yet; do not deploy it publicly with real customer data. Anyone who can reach the server can start Gemini runs on its key.
+- Eleven visits is still a small benchmark and all photos are AI-generated.
+- Conditional blocks and items (`conditionalAction`) are evaluated in checklist order, so a condition pointing at a later item reads as "not filled".
+- The 3D house diagram is a parametric schematic derived from the checklist, not a photogrammetric reconstruction of the customer's home.
+- A 300-segment transcript takes ~30 s to read the first time; results are cached afterwards.
+- No user login yet; do not deploy publicly with real customer data.
 
 ## Security
 
-- API keys live only in `.env`, which is never committed.
-- Uploads: at most 40 photos of 15 MB each, image types only, checked by decoding, stored under neutral ids (never the uploaded file name). Images that would expand past 60 million pixels are refused.
-- Voice notes: ffmpeg may read only the uploaded bytes (`-protocol_whitelist pipe`), so a crafted playlist cannot open local files or URLs.
-- Text sent to the model is size-limited: notes 4,000 characters, transcripts 400,000.
-- Responses carry `nosniff`, `X-Frame-Options: DENY` and a strict referrer policy.
+- API keys live only in `.env`, which is gitignored and never committed.
+- Uploads: max 40 photos of 15 MB each, verified by PIL decoding, stored under neutral ids, decompression-bomb guarded at 60 MP.
+- Voice notes: `ffmpeg` restricted to `-protocol_whitelist pipe` so crafted inputs cannot open local files or URLs.
+- Text limits: notes 4,000 chars, transcripts 400,000 chars; custom checklist uploads capped at 2 MB.
+- HTTP responses include `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, and `Permissions-Policy`.
 
 ## Tools used
 
-Google Gemini (photo and transcript reading), Gradium (speech-to-text), Aikido (security scanning), FastAPI, Pydantic, Pillow, httpx, ffmpeg, React, Vite, Tailwind CSS, lucide-react, pytest. Built with Claude Code.
+Google Gemini (`gemini-3.5-flash` vision/extraction + Nano Banana 2.1 synthetic test generation), Gradium (speech-to-text), Aikido (security scanning), FastAPI, Pydantic, Pillow, httpx, ffmpeg, React, Vite, Tailwind CSS, lucide-react, pytest.

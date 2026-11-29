@@ -36,6 +36,7 @@ import type {
   ZoneReport,
 } from './api'
 import { type ChatHighlight, ChatThread } from './ChatThread'
+import { GuidanceBox } from './GuidanceBox'
 import { ZONE_TONE, zoneSummary } from './House'
 import { FieldControl } from './ItemControls'
 import { Confidence, EvidenceChip, shown, StatusChip, StatusTick } from './ui'
@@ -920,6 +921,7 @@ function ZoneScopedPane({
                             ))}
                           </div>
                         )}
+                        <GuidanceBox code={h.code} text={h.text} />
                       </div>
                     </div>
                   </div>
@@ -1590,6 +1592,7 @@ function ItemDetailPane({
                   <span>{h.text}</span>
                 </div>
                 {h.advice && <p className="mt-1 text-slate-600">{h.advice}</p>}
+                <GuidanceBox code={h.code} text={h.text} />
               </div>
             ))}
           </div>
@@ -1814,6 +1817,7 @@ function AllIssuesOverview({
                       ))}
                     </div>
                   )}
+                  <GuidanceBox code={h.code} text={h.text} />
                 </div>
               </div>
             </div>

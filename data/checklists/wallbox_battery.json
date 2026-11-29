@@ -1,0 +1,338 @@
+{
+  "name": "EV Wallbox & Battery Retrofit",
+  "type": "electricalOffer",
+  "blocks": [
+    {
+      "name": "Customer & project scope",
+      "textColor": "#ffffff",
+      "backgroundColor": "#2563eb",
+      "segments": [
+        {
+          "name": "Project scope",
+          "textColor": "#ffffff",
+          "backgroundColor": "#2563eb",
+          "items": [
+            {
+              "id": "wb-title-scope",
+              "type": "Title",
+              "title": "Planned electrical upgrades"
+            },
+            {
+              "id": "wb-ownership",
+              "type": "Radio",
+              "title": "Ownership",
+              "description": "Does the customer own the building?",
+              "required": true,
+              "isDropdown": false,
+              "parts": [
+                { "id": "wb-own-primary", "text": "Owner and primary residence" },
+                { "id": "wb-own-only", "text": "Owner only" },
+                { "id": "wb-own-none", "text": "Not the owner" }
+              ]
+            },
+            {
+              "id": "wb-timeline",
+              "type": "Radio",
+              "title": "When should the project be carried out?",
+              "description": "",
+              "required": true,
+              "isDropdown": false,
+              "parts": [
+                { "id": "wb-time-asap", "text": "As soon as possible" },
+                { "id": "wb-time-2-3", "text": "In 2-3 months" },
+                { "id": "wb-time-4-6", "text": "In 4-6 months" },
+                { "id": "wb-time-later", "text": "Later / undecided" }
+              ]
+            },
+            {
+              "id": "wb-plan-wallbox",
+              "type": "Radio",
+              "title": "Customer plans an EV wallbox?",
+              "description": "",
+              "required": true,
+              "isDropdown": false,
+              "parts": [
+                { "id": "wb-plan-wb-yes", "text": "Yes" },
+                { "id": "wb-plan-wb-no", "text": "No" }
+              ]
+            },
+            {
+              "id": "wb-plan-battery",
+              "type": "Radio",
+              "title": "Customer plans a home battery storage?",
+              "description": "",
+              "required": true,
+              "isDropdown": false,
+              "parts": [
+                { "id": "wb-plan-bat-yes", "text": "Yes" },
+                { "id": "wb-plan-bat-no", "text": "No" }
+              ]
+            },
+            {
+              "id": "wb-plan-hp",
+              "type": "Radio",
+              "title": "Customer plans a heat pump as well?",
+              "description": "",
+              "required": true,
+              "isDropdown": false,
+              "parts": [
+                { "id": "wb-plan-hp-yes", "text": "Yes" },
+                { "id": "wb-plan-hp-no", "text": "No" }
+              ]
+            },
+            {
+              "id": "wb-existing-pv",
+              "type": "Radio",
+              "title": "Existing PV system on site?",
+              "description": "Is there already a solar PV array on the roof?",
+              "required": true,
+              "isDropdown": false,
+              "parts": [
+                { "id": "wb-pv-yes", "text": "Yes" },
+                { "id": "wb-pv-no", "text": "No" }
+              ]
+            },
+            {
+              "id": "wb-existing-pv-details",
+              "type": "Freetext",
+              "title": "Customer existing PV size and inverter",
+              "description": "Note kWp, inverter brand/model and installation year if stated.",
+              "required": false,
+              "rows": 2,
+              "isSingleLine": false,
+              "conditionalAction": {
+                "action": "show",
+                "condition": {
+                  "type": "partFilled",
+                  "filled": true,
+                  "itemId": "wb-existing-pv",
+                  "partId": "wb-pv-yes"
+                }
+              }
+            },
+            {
+              "id": "wb-other-wishes",
+              "type": "Freetext",
+              "title": "Other customer wishes",
+              "description": "Any special requests (e.g. surplus solar charging, backup power).",
+              "required": false,
+              "rows": 3,
+              "isSingleLine": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Electrical infrastructure",
+      "textColor": "#ffffff",
+      "backgroundColor": "#0f766e",
+      "segments": [
+        {
+          "name": "Meter cabinet & house connection",
+          "textColor": "#ffffff",
+          "backgroundColor": "#0f766e",
+          "items": [
+            {
+              "id": "wb-meter-replace",
+              "type": "Radio",
+              "title": "Meter cabinet replacement needed?",
+              "description": "Yes for a wooden board, screw-in fuses or no free space. No for a modern DIN-rail cabinet with free space.",
+              "required": true,
+              "isDropdown": false,
+              "parts": [
+                { "id": "wb-mr-yes", "text": "Yes" },
+                { "id": "wb-mr-no", "text": "No" },
+                { "id": "wb-mr-unsure", "text": "Not sure" }
+              ]
+            },
+            {
+              "id": "wb-meter-type",
+              "type": "Radio",
+              "title": "Electricity meter type",
+              "description": "Analogue Ferraris spinning-disc meter or digital LCD meter.",
+              "required": true,
+              "isDropdown": false,
+              "parts": [
+                { "id": "wb-mt-ferraris", "text": "Analogue (Ferraris)" },
+                { "id": "wb-mt-digital", "text": "Digital" }
+              ]
+            },
+            {
+              "id": "wb-main-fuse",
+              "type": "Freetext",
+              "title": "Main fuse rating at house connection",
+              "description": "Only if printed on the connection box or stated in conversation, e.g. 3 x 50 A.",
+              "required": false,
+              "rows": 1,
+              "isSingleLine": true
+            },
+            {
+              "id": "wb-meter-photos",
+              "type": "Image",
+              "title": "Meter cabinet and house connection photos",
+              "description": "Photograph the open meter cabinet and the house connection box.",
+              "parts": [
+                {
+                  "id": "wb-img-cabinet",
+                  "title": "Open meter cabinet",
+                  "description": "Whole open meter cabinet showing meters and breakers",
+                  "allowedAttachmentType": "Image",
+                  "maxAttachments": 5,
+                  "required": true
+                },
+                {
+                  "id": "wb-img-hak",
+                  "title": "House connection box",
+                  "description": "Grid entry box with main fuses",
+                  "allowedAttachmentType": "Image",
+                  "maxAttachments": 5,
+                  "required": true
+                }
+              ]
+            },
+            {
+              "id": "wb-sig-elec",
+              "type": "Signature",
+              "required": true,
+              "locksSegment": true,
+              "title": "Consultant's signature",
+              "description": "I confirm the electrical assessment above is accurate.",
+              "signingPersonType": "User"
+            }
+          ]
+        },
+        {
+          "name": "EV wallbox installation",
+          "textColor": "#ffffff",
+          "backgroundColor": "#0f766e",
+          "conditionalAction": {
+            "action": "show",
+            "condition": {
+              "type": "partFilled",
+              "filled": true,
+              "itemId": "wb-plan-wallbox",
+              "partId": "wb-plan-wb-yes"
+            }
+          },
+          "items": [
+            {
+              "id": "wb-power",
+              "type": "Radio",
+              "title": "Desired wallbox charging power",
+              "description": "",
+              "required": true,
+              "isDropdown": false,
+              "parts": [
+                { "id": "wb-pwr-11", "text": "11 kW" },
+                { "id": "wb-pwr-22", "text": "22 kW" }
+              ]
+            },
+            {
+              "id": "wb-cable-length",
+              "type": "Freetext",
+              "title": "Customer cable route length (m)",
+              "description": "Approximate cable run distance from meter cabinet to charger in metres.",
+              "required": true,
+              "rows": 1,
+              "isSingleLine": true
+            },
+            {
+              "id": "wb-site-photos",
+              "type": "Image",
+              "title": "Wallbox installation photos",
+              "description": "Document the garage/carport mounting wall and the planned cable route.",
+              "parts": [
+                {
+                  "id": "wb-img-wall",
+                  "title": "Planned wallbox mounting wall",
+                  "description": "Garage or carport wall where the EV charger will be mounted",
+                  "allowedAttachmentType": "Image",
+                  "maxAttachments": 5,
+                  "required": true
+                },
+                {
+                  "id": "wb-img-route",
+                  "title": "Wallbox cable route to garage",
+                  "description": "Path or wall penetration where the supply cable will run",
+                  "allowedAttachmentType": "Image",
+                  "maxAttachments": 5,
+                  "required": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Battery storage installation",
+          "textColor": "#ffffff",
+          "backgroundColor": "#0f766e",
+          "conditionalAction": {
+            "action": "show",
+            "condition": {
+              "type": "partFilled",
+              "filled": true,
+              "itemId": "wb-plan-battery",
+              "partId": "wb-plan-bat-yes"
+            }
+          },
+          "items": [
+            {
+              "id": "wb-bat-capacity",
+              "type": "Freetext",
+              "title": "Desired battery capacity (kWh)",
+              "description": "",
+              "required": false,
+              "rows": 1,
+              "isSingleLine": true
+            },
+            {
+              "id": "wb-bat-photos",
+              "type": "Image",
+              "title": "Battery storage location",
+              "description": "Free wall or floor space in the utility room or basement for the battery.",
+              "parts": [
+                {
+                  "id": "wb-img-battery",
+                  "title": "Indoor battery storage spot",
+                  "description": "Basement or utility wall next to the inverter where the battery will stand",
+                  "allowedAttachmentType": "Image",
+                  "maxAttachments": 5,
+                  "required": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Heat pump electrical readiness",
+          "textColor": "#ffffff",
+          "backgroundColor": "#425889",
+          "conditionalAction": {
+            "action": "show",
+            "condition": {
+              "type": "partFilled",
+              "filled": true,
+              "itemId": "wb-plan-hp",
+              "partId": "wb-plan-hp-yes"
+            }
+          },
+          "items": [
+            {
+              "id": "wb-hp-tariff",
+              "type": "Radio",
+              "title": "Customer wants separate heat pump tariff meter?",
+              "description": "",
+              "required": true,
+              "isDropdown": false,
+              "parts": [
+                { "id": "wb-hpt-yes", "text": "Yes" },
+                { "id": "wb-hpt-no", "text": "No" }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

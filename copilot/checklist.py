@@ -102,12 +102,14 @@ class Checklist(BaseModel):
 
 
 REONIC_PATH = ROOT / "reonic-challenge" / "provided" / "checklist.example.en.json"
+BUNDLED_DIR = ROOT / "data" / "checklists"
 CUSTOM_DIR = ROOT / "uploads" / "checklists"
 
 
 def available() -> list[str]:
+    bundled = sorted(p.stem for p in BUNDLED_DIR.glob("*.json")) if BUNDLED_DIR.exists() else []
     custom = sorted(p.stem for p in CUSTOM_DIR.glob("*.json")) if CUSTOM_DIR.exists() else []
-    return (["reonic"] if REONIC_PATH.exists() else []) + ["own"] + custom
+    return (["reonic"] if REONIC_PATH.exists() else []) + ["own"] + bundled + custom
 
 
 def default_name() -> str:
@@ -153,6 +155,9 @@ def load(name: str = "own") -> Checklist:
         cl = from_reonic(json.loads(REONIC_PATH.read_text()))
     elif name == "own":
         cl = Checklist.model_validate(json.loads(DEFAULT_PATH.read_text()))
+    elif (BUNDLED_DIR / f"{name}.json").exists():
+        from .reonic import from_reonic
+        cl = from_reonic(json.loads((BUNDLED_DIR / f"{name}.json").read_text()), name=name)
     elif (CUSTOM_DIR / f"{name}.json").exists():
         from .reonic import from_reonic
         cl = from_reonic(json.loads((CUSTOM_DIR / f"{name}.json").read_text()), name=name)

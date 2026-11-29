@@ -1,4 +1,4 @@
-import { AlertTriangle, Camera, Check, CheckCircle2, CircleHelp, Clock, Plus, RotateCcw, Scale, Sparkles, Undo2 } from 'lucide-react'
+import { AlertTriangle, Camera, Check, CheckCircle2, CircleHelp, Clock, RotateCcw, Scale, Sparkles, Undo2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { CardIssue, Stage, VisitSummary } from './api'
 import { ZONE_TONE } from './House'
@@ -141,7 +141,6 @@ export default function Board({
   visits,
   busy,
   onOpen,
-  onNew,
   onDone,
   onReopen,
   onRefresh,
@@ -149,7 +148,6 @@ export default function Board({
   visits: VisitSummary[]
   busy: boolean
   onOpen: (id: string) => void
-  onNew: () => void
   onDone: (id: string) => void
   onReopen: (id: string) => void
   onRefresh: () => void
@@ -159,6 +157,12 @@ export default function Board({
   // One card per home: a sample visit that has a working copy is represented by the copy
   const copied = new Set(visits.map((v) => v.source_id).filter(Boolean))
   const allCards = visits.filter((v) => !copied.has(v.id))
+  const counts: Record<BoardFilter, number> = {
+    all: allCards.length,
+    reonic: allCards.filter((v) => v.checklist === 'reonic').length,
+    sample: allCards.filter((v) => v.checklist !== 'reonic' && v.kind === 'test').length,
+    uploads: allCards.filter((v) => v.kind === 'upload').length,
+  }
   const cards = allCards.filter((v) => {
     if (filter === 'reonic') return v.checklist === 'reonic'
     if (filter === 'sample') return v.checklist !== 'reonic' && v.kind === 'test'
@@ -169,49 +173,39 @@ export default function Board({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-5 py-3.5">
-        <div className="flex flex-wrap items-center gap-4">
-          <div>
-            <h1 className="text-base font-bold tracking-tight text-[#0B1A3C]">Site visits</h1>
-            <p className="text-xs text-slate-500">
-              {cards.length} home{cards.length === 1 ? '' : 's'} · cards move automatically as conflicts and gaps are resolved
-            </p>
-          </div>
-          <div className="inline-flex rounded-lg border border-slate-200/90 bg-slate-100/70 p-0.5 text-xs font-medium">
-            {([
-              ['all', 'All'],
-              ['reonic', 'Reonic checklist'],
-              ['sample', 'Trap tests'],
-              ['uploads', 'Working copies'],
-            ] as [BoardFilter, string][]).map(([id, lbl]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setFilter(id)}
-                className={`rounded-md px-2.5 py-1 transition ${
-                  filter === id ? 'bg-white font-semibold text-[#0B1A3C] shadow-2xs' : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                {lbl}
-              </button>
-            ))}
-          </div>
+      <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-4">
+        <div className="flex items-center gap-1 text-xs">
+          {([
+            ['all', 'All'],
+            ['reonic', 'Reonic checklist'],
+            ['sample', 'Trap tests'],
+            ['uploads', 'Working copies'],
+          ] as [BoardFilter, string][]).map(([id, lbl]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setFilter(id)}
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition ${
+                filter === id ? 'bg-slate-100 text-slate-900' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'
+              }`}
+            >
+              <span>{lbl}</span>
+              <span className="text-[11px] font-normal text-slate-400 tabular-nums">{counts[id]}</span>
+            </button>
+          ))}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 text-xs text-slate-500">
+          <span className="hidden tabular-nums sm:inline">
+            {cards.length} home{cards.length === 1 ? '' : 's'}
+          </span>
           <button
             type="button"
             onClick={onRefresh}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-            title="Reload the board"
+            aria-label="Refresh board"
+            title="Refresh board"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
           >
-            <RotateCcw size={13} />Refresh
-          </button>
-          <button
-            type="button"
-            onClick={onNew}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#1E4FD8] px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-[#1841B5]"
-          >
-            <Plus size={15} />New site visit
+            <RotateCcw size={13} />
           </button>
         </div>
       </div>

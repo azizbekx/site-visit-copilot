@@ -57,10 +57,9 @@ export default function Scoreboard({
       <div className="mx-auto max-w-6xl p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
-            <h1 className="text-lg font-bold tracking-tight text-[#0B1A3C]">Validation Suite — How We Know It Works</h1>
-            <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate-600">
-              Complete site visits with ground-truth answers decided in advance and planted edge-case traps (asbestos roofs, outdated meter boards,
-              photo vs. customer contradictions, missing required photos, and held-out visits never used for tuning).
+            <h1 className="text-base font-semibold tracking-tight text-slate-900">Validation suite</h1>
+            <p className="mt-0.5 max-w-2xl text-xs text-slate-500">
+              Ground-truth test visits with planted edge cases, contradictions, missing photos, and held-out evaluations.
             </p>
           </div>
           <Button primary size="sm" onClick={run} disabled={running}>
