@@ -27,7 +27,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnnotatedPhoto, extractPhotoBoxes, PhotoAnalysisDetails } from './AnnotatedPhoto'
 import Board from './Board'
-import { House, HouseLegend } from './House'
+import { House } from './House'
 import { ItemCard } from './ItemControls'
 import {
   api,
@@ -38,6 +38,7 @@ import {
   type Item,
   type Payload,
   type PhotoReading,
+  type PhotoRequest,
   type StreamEvent,
   type VisitSummary,
   type ZoneId,
@@ -84,7 +85,7 @@ export default function App() {
   const [lightbox, setLightbox] = useState<{ photoId: string; box?: number[] | null } | null>(null)
   const [creating, setCreating] = useState(false)
   const [noting, setNoting] = useState(false)
-  const [askModal, setAskModal] = useState<{ focusItemId?: string | null } | null>(null)
+  const [askModal, setAskModal] = useState<{ focusItemId?: string | null; request?: PhotoRequest | null } | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const linked = useRef(new URLSearchParams(window.location.hash.slice(1)).get('visit'))
@@ -873,7 +874,7 @@ export default function App() {
                         {stats.ready && stats.conflicts === 0 && stats.missingPhotoFlags.length === 0 && stats.review === 0 && stats.highHazards.length === 0 && (
                           <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700">
                             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                            Ready for planner
+                            Ready to install
                           </span>
                         )}
 
@@ -1042,22 +1043,8 @@ export default function App() {
                       )}
                     </div>
 
-                    {/* Bottom Legend + Unified Ask Homeowner + Step-Through CTA */}
-                    <div className="z-10 flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 bg-white/90 px-4 py-2 backdrop-blur">
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <HouseLegend />
-                        <span
-                          className="hidden cursor-help text-[11px] text-slate-400 xl:inline"
-                          title={
-                            payload.overview.house?.derived
-                              ? 'Parametric schematic adapted from this visit’s photos, checklist answers, and hazards.'
-                              : 'Schematic of a typical home used to group checklist items spatially.'
-                          }
-                        >
-                          · {payload.overview.house?.derived ? 'Evidence-adapted schematic' : 'Schematic view'}
-                        </span>
-                      </div>
-
+                    {/* Bottom bar: Unified Ask Homeowner + Step-Through CTA */}
+                    <div className="z-10 flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-slate-200/80 bg-white/90 px-4 py-2 backdrop-blur">
                       <div className="flex flex-wrap items-center gap-2">
                         {missingCandidates.length > 0 && (
                           <button
@@ -1382,8 +1369,13 @@ export default function App() {
           <RequestPhotoModal
             visitId={visit.id}
             customerName={payload.overview.customer}
+            customerEmail={payload.overview.customer_email}
             missingItems={itemsForModal}
             initialFocusItemId={askModal.focusItemId}
+            // a test visit becomes a working copy when the link is created, which reloads the page behind the
+            // dialog; keeping the request here lets the dialog come back on its share step
+            existingRequest={askModal.request}
+            onCreated={(req) => setAskModal((m) => (m ? { ...m, request: req } : m))}
             onClose={() => setAskModal(null)}
             onProgress={async (vid) => {
               const freshPayload = await api.visit(vid)

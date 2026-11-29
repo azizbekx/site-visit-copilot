@@ -10,7 +10,7 @@ import re
 
 from .checklist import Checklist
 from .flags import FINDINGS
-from .models import VisitResult
+from .models import Flag, VisitResult
 
 ZONES: list[tuple[str, str]] = [
     ("roof", "Roof"),
@@ -76,6 +76,22 @@ def item_zones(checklist: Checklist) -> dict[str, str]:
     return out
 
 
+def _hazard_zone(flag: Flag, zones: dict[str, str], result: VisitResult) -> str:
+    """Where a hazard is drawn. When every photo behind it was set aside in that zone as showing a
+    different part of the house (a narrow side passage next to a clear scaffolding path), it moves
+    to the zone where those photos do count, e.g. the heat pump spot."""
+    zone = HAZARD_ZONE.get(flag.code) or zones.get(flag.item_id or "", "documents")
+    photos = {e.photo_id for e in flag.evidence if e.photo_id}
+    set_aside = {p for i, a in result.items.items() if zones.get(i) == zone for p in a.elsewhere}
+    if not photos or not photos <= set_aside:
+        return zone
+    for item_id, ans in result.items.items():
+        other = zones.get(item_id)
+        if other and other != zone and ans.type != "Image" and photos & {e.photo_id for e in ans.evidence}:
+            return other
+    return zone
+
+
 def zone_report(checklist: Checklist, result: VisitResult | None) -> list[dict]:
     """Per zone: counts by state, the worst state, the hazards found there, and its items in checklist order."""
     zones = item_zones(checklist)
@@ -101,7 +117,7 @@ def zone_report(checklist: Checklist, result: VisitResult | None) -> list[dict]:
     for flag in result.flags:
         if flag.code.startswith(_NOT_HAZARDS) or flag.code not in FINDINGS:
             continue
-        zone = HAZARD_ZONE.get(flag.code) or zones.get(flag.item_id or "", "documents")
+        zone = _hazard_zone(flag, zones, result)
         report[zone]["hazards"].append({"code": flag.code, "level": flag.level, "text": flag.text})
     for z in report.values():
         z["state"] = ("conflict" if z["conflict"] else "review" if z["review"] else "missing" if z["missing"]
@@ -649,3 +665,18 @@ def customer_name(title: str) -> tuple[str, str]:
         name, _, rest = rest.strip().partition(",")
         return name.strip(), rest.strip()
     return head.strip(), rest.strip()
+
+
+_UMLAUTS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
+
+
+def customer_email(title: str) -> str | None:
+    """Contact address the follow-up email is addressed to: 'familie.becker@example.com' for 'Becker: …'.
+    The homeowners in our visits are fictional, so the address is a placeholder on a reserved domain
+    that can never reach a real mailbox. A title without a customer name has no address."""
+    if ":" not in title:
+        return None
+    slug = customer_name(title)[0].lower().translate(_UMLAUTS)
+    if not re.fullmatch(r"[a-z]+(-[a-z]+)?", slug):
+        return None
+    return f"familie.{slug}@example.com"

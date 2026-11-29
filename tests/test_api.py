@@ -126,6 +126,17 @@ def test_sse_stream_and_homeowner_photo_request_flow(client):
                       json={"item_id": "photo_house_connection_box", "slot_label": "House connection box"}).json()
     tok = req["token"]
     assert req["status"] == "pending" and "House connection box" in req["message"]
+    # the same request also comes as an email draft: subject, the missing item and the form link
+    assert "House connection box" in req["email_subject"]
+    assert "House connection box" in req["email_body"] and req["lan_url"] in req["email_body"]
+    # the homeowner's address is on the visit, and the working copy made for the request keeps it
+    from copilot import overview
+    source = client.get("/api/visits/v01_asbestos_old_cabinet").json()["overview"]
+    assert source["customer_email"] == f"familie.{source['customer'].lower()}@example.com"
+    assert client.get(f"/api/visits/{req['visit_id']}").json()["overview"]["customer_email"] == source["customer_email"]
+    assert "customer_email" not in req  # the homeowner's link must not hand out the address
+    assert overview.customer_email("Müller: 1982 detached home") == "familie.mueller@example.com"
+    assert overview.customer_email("New site visit") is None and overview.customer_email("12 Main St: roof") is None
     page = client.get(f"/request/{tok}")
     assert page.status_code == 200 and "House connection box" in page.text
 

@@ -63,9 +63,9 @@ FINDINGS: dict[str, dict] = {
         "look_for": "A wall-mounted car charger with a charging cable.",
     },
     "roof_damage": {
-        "level": "medium",
-        "text": "Damaged roof tiles",
-        "advice": "Have the roof repaired before modules are mounted.",
+        "level": "high",  # rotten battens or broken tiles stop modules going on until the roof is fixed
+        "text": "Roof not ready for modules: damaged tiles or battens",
+        "advice": "Have a roofer repair the tiles and the battens under them before any module is mounted; rotten battens usually mean renewing that roof surface.",
         "impact": "€500–€1,500 roof repair before install",
         "look_for": "Cracked, broken, slipped or missing tiles.",
     },

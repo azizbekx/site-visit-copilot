@@ -9,28 +9,25 @@
     --navy: #0B1A3C;
     --blue: #1E4FD8;
     --blue-hover: #1841B5;
-    --blue-tint: #EFF4FF;
-    --blue-ring: #BFDBFE;
+    --blue-soft: #EFF4FF;
+    --blue-line: #BFDBFE;
     --ice: #F5F7FA;
-    --surface: #FFFFFF;
+    --white: #FFFFFF;
     --draft: #F8FAFC;
     --ink: #0F172A;
     --muted: #475569;
     --subtle: #64748B;
     --border: #E2E8F0;
-    --border-strong: #CBD5E1;
-    --emerald: #059669;
-    --emerald-bg: #ECFDF5;
-    --emerald-ring: #A7F3D0;
+    --border-hover: #CBD5E1;
+    --green: #059669;
+    --green-bg: #ECFDF5;
+    --green-line: #A7F3D0;
     --rose: #E11D48;
     --rose-bg: #FFF1F2;
-    --rose-ring: #FECDD3;
+    --rose-line: #FECDD3;
     --amber: #D97706;
     --amber-bg: #FFFBEB;
-    --amber-ring: #FDE68A;
-    --indigo: #4F46E5;
-    --indigo-bg: #EEF2FF;
-    --indigo-ring: #C7D2FE;
+    --amber-line: #FDE68A;
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -45,9 +42,10 @@
     overflow: hidden;
   }
 
-  .drafting-surface {
+  /* Architectural drafting surface matching web/src/index.css */
+  .drafting {
     background-color: var(--draft);
-    background-image: radial-gradient(#CBD5E1 0.9px, transparent 0.9px);
+    background-image: radial-gradient(#CBD5E1 0.85px, transparent 0.85px);
     background-size: 20px 20px;
   }
 
@@ -57,7 +55,7 @@
     top: 0; left: 0; right: 0;
     height: 56px;
     padding: 0 28px;
-    background: var(--surface);
+    background: var(--white);
     border-bottom: 1px solid var(--border);
     display: flex;
     align-items: center;
@@ -66,44 +64,71 @@
   }
 
   .brand { display: flex; align-items: center; gap: 10px; }
-  .brand-name { font-size: 14px; font-weight: 700; color: var(--navy); letter-spacing: -0.01em; }
-  .brand-tag {
-    font-size: 11.5px; font-weight: 500; color: var(--subtle);
+  .brand-name { font-size: 14px; font-weight: 700; color: var(--navy); letter-spacing: -0.015em; }
+  .brand-meta {
+    font-size: 12px; color: var(--subtle);
     padding-left: 10px; border-left: 1px solid var(--border);
   }
 
-  .segmented {
-    display: inline-flex; align-items: center; gap: 2px;
-    background: #F1F5F9; padding: 3px; border-radius: 10px; border: 1px solid var(--border);
+  .nav {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    background: #F1F5F9;
+    padding: 3px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
   }
-  .seg-btn {
-    appearance: none; border: 0; background: transparent;
-    color: var(--muted); font-size: 12.5px; font-weight: 600;
-    padding: 5px 13px; border-radius: 7px; cursor: pointer;
-    display: inline-flex; align-items: center; gap: 6px;
+  .nav-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 5px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     transition: color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
   }
-  .seg-btn:hover { color: var(--navy); }
-  .seg-btn.active {
-    background: var(--surface); color: var(--navy);
+  .nav-btn:hover { color: var(--navy); }
+  .nav-btn.active {
+    background: var(--white);
+    color: var(--navy);
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
   }
-  .seg-num { font-size: 11px; font-weight: 700; color: var(--subtle); font-variant-numeric: tabular-nums; }
-  .seg-btn.active .seg-num { color: var(--blue); }
+  .nav-n { font-size: 11px; font-weight: 700; color: var(--subtle); font-variant-numeric: tabular-nums; }
+  .nav-btn.active .nav-n { color: var(--blue); }
 
-  .controls { display: flex; align-items: center; gap: 6px; }
+  .actions { display: flex; align-items: center; gap: 6px; }
   .btn {
-    appearance: none; border: 1px solid var(--border); background: var(--surface);
-    color: var(--ink); font-size: 12.5px; font-weight: 600;
-    padding: 6px 12px; border-radius: 8px; cursor: pointer;
-    display: inline-flex; align-items: center; gap: 6px;
+    appearance: none;
+    text-decoration: none;
+    border: 1px solid var(--border);
+    background: var(--white);
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     transition: border-color 0.15s ease, background 0.15s ease;
   }
-  .btn:hover { border-color: var(--border-strong); background: #F8FAFC; }
-  .btn-primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .btn:hover { border-color: var(--border-hover); background: #F8FAFC; }
+  .btn-primary {
+    background: var(--blue);
+    border-color: var(--blue);
+    color: #fff;
+  }
   .btn-primary:hover { background: var(--blue-hover); border-color: var(--blue-hover); }
 
-  /* ==================== STAGE & ACTS ==================== */
+  /* ==================== STAGE ==================== */
   .stage {
     position: relative;
     width: 100%;
@@ -112,113 +137,122 @@
     overflow: hidden;
   }
 
-  .act {
+  .slide {
     position: absolute;
     inset: 0;
-    padding: 28px 40px 26px;
-    max-width: 1400px;
+    padding: 28px 40px 28px;
+    max-width: 1420px;
     margin: 0 auto;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
+    gap: 18px;
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(8px);
     pointer-events: none;
-    transition: opacity 0.26s ease, transform 0.26s ease;
+    transition: opacity 0.25s ease, transform 0.25s ease;
     overflow-y: auto;
   }
-  .act.active {
+  .slide.active {
     opacity: 1;
     transform: translateY(0);
     pointer-events: auto;
   }
 
-  .act-head {
+  /* Clean Minimal Header */
+  .head {
     display: flex;
-    align-items: flex-end;
+    align-items: baseline;
     justify-content: space-between;
     gap: 20px;
-    margin-bottom: 18px;
     flex-shrink: 0;
   }
-  .eyebrow {
-    font-size: 11.5px; font-weight: 700; letter-spacing: 0.07em;
-    text-transform: uppercase; color: var(--blue); margin-bottom: 5px;
-  }
-  .eyebrow.rose { color: var(--rose); }
-  .eyebrow.emerald { color: var(--emerald); }
-
   h1 {
-    font-size: clamp(28px, 3vw, 38px);
+    font-size: clamp(26px, 2.7vw, 34px);
     font-weight: 800;
     color: var(--navy);
     letter-spacing: -0.03em;
-    line-height: 1.1;
+    line-height: 1.12;
+  }
+  .head-sub {
+    font-size: 14px;
+    color: var(--subtle);
+    font-weight: 500;
+    white-space: nowrap;
   }
 
-  .card {
-    background: var(--surface);
+  /* Surface Card */
+  .surface {
+    background: var(--white);
     border: 1px solid var(--border);
     border-radius: 14px;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.035);
   }
 
-  .chip {
-    display: inline-flex; align-items: center; gap: 5px;
-    padding: 4px 10px; border-radius: 999px;
-    font-size: 12px; font-weight: 600; white-space: nowrap;
-  }
-  .chip-rose { background: var(--rose-bg); color: #BE123C; border: 1px solid var(--rose-ring); }
-  .chip-amber { background: var(--amber-bg); color: #B45309; border: 1px solid var(--amber-ring); }
-  .chip-emerald { background: var(--emerald-bg); color: #047857; border: 1px solid var(--emerald-ring); }
-  .chip-blue { background: var(--blue-tint); color: var(--blue); border: 1px solid var(--blue-ring); }
-  .chip-indigo { background: var(--indigo-bg); color: #4338CA; border: 1px solid var(--indigo-ring); }
-  .chip-slate { background: #F1F5F9; color: var(--muted); border: 1px solid var(--border); }
-
-  /* ==================== ACT 1 & 2 SPLIT ==================== */
-  .split-main {
+  /* ==================== SLIDE 1 & 2 LAYOUT ==================== */
+  .grid-2 {
     display: grid;
-    grid-template-columns: 1.55fr 1fr;
-    gap: 22px;
+    grid-template-columns: 1.62fr 1fr;
+    gap: 20px;
     flex: 1;
     min-height: 0;
   }
 
-  .canvas-card { display: flex; flex-direction: column; overflow: hidden; }
-  .card-bar {
-    padding: 12px 18px;
+  .visual-box {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 0;
+  }
+  .visual-bar {
+    height: 44px;
+    padding: 0 18px;
     border-bottom: 1px solid var(--border);
-    background: var(--surface);
+    background: var(--white);
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
+    flex-shrink: 0;
   }
-  .card-bar-title { font-size: 13px; font-weight: 700; color: var(--navy); }
-  .canvas-body {
+  .visual-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .visual-canvas {
     flex: 1;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 14px 18px;
-    min-height: 300px;
+    padding: 12px 16px;
+    min-height: 0;
   }
-  .canvas-body svg { width: 100%; height: 100%; max-height: 490px; }
+  .visual-canvas svg {
+    width: 100%;
+    height: 100%;
+  }
 
-  .side-col {
+  /* Right Panel — Full Height Matched */
+  .ledger {
     display: flex;
     flex-direction: column;
-    gap: 14px;
-    justify-content: center;
+    overflow: hidden;
+    min-height: 0;
   }
-
-  .metric-hero { padding: 22px 24px; }
-  .metric-top {
-    display: flex; align-items: center; justify-content: space-between;
-    font-size: 12.5px; font-weight: 600; color: var(--subtle);
+  .ledger-top {
+    padding: 22px 24px 18px;
+    border-bottom: 1px solid var(--border);
   }
-  .metric-num {
-    font-size: clamp(42px, 4.4vw, 56px);
+  .ledger-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--subtle);
+  }
+  .ledger-big {
+    font-size: clamp(38px, 4vw, 52px);
     font-weight: 800;
     color: var(--navy);
     letter-spacing: -0.035em;
@@ -227,219 +261,333 @@
     line-height: 1;
   }
 
-  .issue-list { display: flex; flex-direction: column; gap: 10px; }
-  .issue-item {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-left: 3px solid transparent;
-    border-radius: 12px;
-    padding: 15px 18px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    transition: border-color 0.22s ease, background 0.22s ease, transform 0.22s ease;
+  .ledger-time {
+    margin-top: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--blue);
+    font-variant-numeric: tabular-nums;
   }
-  .issue-item.active {
-    background: #FFFBFB;
-    border-color: var(--rose-ring);
-    border-left-color: var(--rose);
-    transform: translateX(4px);
-  }
-  .issue-item.active.amber {
-    background: #FFFDF7;
-    border-color: var(--amber-ring);
-    border-left-color: var(--amber);
-  }
-  .issue-item.active.blue {
-    background: #F8FAFF;
-    border-color: var(--blue-ring);
-    border-left-color: var(--blue);
-  }
-  .issue-t { font-size: 15px; font-weight: 700; color: var(--navy); }
 
-  /* ==================== ACT 2: SOLUTION ==================== */
-  .agent-list { display: flex; flex-direction: column; gap: 12px; justify-content: center; }
-  .agent-row {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 13px;
-    padding: 16px 18px;
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    transition: border-color 0.18s ease, box-shadow 0.18s ease;
-  }
-  .agent-row:hover {
-    border-color: #93C5FD;
-    box-shadow: 0 3px 10px rgba(30, 79, 216, 0.06);
-  }
-  .icon-box {
-    width: 40px; height: 40px; border-radius: 10px;
-    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-  }
-  .agent-h {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    font-size: 15px; font-weight: 700; color: var(--navy);
-  }
-  .agent-p { font-size: 13px; color: var(--muted); margin-top: 3px; }
-
-  .kpi-row-4 {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 14px;
-    margin-top: 16px;
-    flex-shrink: 0;
-  }
-  .kpi-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 14px 18px;
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-  }
-  .kpi-card strong {
-    font-size: 24px; font-weight: 800; color: var(--navy);
-    font-variant-numeric: tabular-nums; white-space: nowrap;
-  }
-  .kpi-card span { font-size: 13px; font-weight: 500; color: var(--muted); }
-
-  /* ==================== ACT 3: PIPELINE ==================== */
-  .pipe-layout {
+  .ledger-rows {
     flex: 1;
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    min-height: 0;
   }
-  .pipe-canvas {
+  .ledger-row {
     flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 10px 16px;
-    min-height: 340px;
-  }
-  .pipe-canvas svg { width: 100%; height: 100%; max-height: 465px; }
-
-  .pipe-footer {
-    display: grid;
-    grid-template-columns: 1.55fr 1fr;
-    gap: 12px;
-    flex-shrink: 0;
-  }
-  .inspector {
-    padding: 11px 16px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-  .inspector-text { font-size: 13.5px; color: var(--ink); line-height: 1.35; }
-  .inspector-text code {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 12px; background: #F1F5F9; border: 1px solid var(--border);
-    padding: 1px 5px; border-radius: 5px; color: var(--navy);
-  }
-
-  .tech-strip {
-    padding: 10px 16px;
+    padding: 0 24px;
+    border-bottom: 1px solid #F1F5F9;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    flex-wrap: wrap;
-    flex-shrink: 0;
+    gap: 14px;
+    transition: background 0.2s ease;
   }
-  .tech-pill {
-    display: inline-flex; align-items: center; gap: 8px;
-    padding: 6px 12px; border-radius: 8px;
-    background: #F8FAFC; border: 1px solid var(--border);
-    font-size: 12.5px; font-weight: 600; color: var(--navy);
-  }
+  .ledger-row:last-child { border-bottom: 0; }
+  .ledger-row.active { background: #F8FAFC; }
 
-  /* ==================== ACT 4: LIVE DEMO ==================== */
-  .demo-wrap {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    gap: 28px;
-    max-width: 960px;
-    margin: 0 auto;
-    width: 100%;
+  .row-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+    background: #CBD5E1;
+    transition: transform 0.2s ease, background 0.2s ease;
   }
-  .live-dot {
-    width: 8px; height: 8px; border-radius: 50%;
-    background: var(--emerald);
-    box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.5);
-    animation: gentlePulse 2s infinite;
-  }
-  @keyframes gentlePulse {
-    0% { box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.45); }
-    70% { box-shadow: 0 0 0 8px rgba(5, 150, 105, 0); }
-    100% { box-shadow: 0 0 0 0 rgba(5, 150, 105, 0); }
-  }
-  .demo-title {
-    font-size: clamp(44px, 5.5vw, 64px);
-    font-weight: 800;
+  .ledger-row.active .dot { transform: scale(1.25); }
+  .dot-rose { background: var(--rose); }
+  .dot-amber { background: var(--amber); }
+  .dot-blue { background: var(--blue); }
+  .dot-green { background: var(--green); }
+
+  .row-name { font-size: 14.5px; font-weight: 600; color: var(--navy); }
+  .row-meta { font-size: 12px; color: var(--subtle); margin-top: 2px; }
+  .row-val {
+    font-size: 14px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
     color: var(--navy);
-    letter-spacing: -0.035em;
-    line-height: 1.05;
+    white-space: nowrap;
   }
-  .beat-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 14px;
-    width: 100%;
-    text-align: left;
+  .row-val.rose { color: var(--rose); }
+  .row-val.amber { color: var(--amber); }
+  .row-val.blue { color: var(--blue); }
+  .row-val.green { color: var(--green); }
+
+  /* Subtle Status Pill */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
   }
-  .beat {
-    padding: 18px 20px;
+  .pill-rose { background: var(--rose-bg); color: #BE123C; }
+  .pill-amber { background: var(--amber-bg); color: #B45309; }
+  .pill-green { background: var(--green-bg); color: #047857; }
+  .pill-blue { background: var(--blue-soft); color: var(--blue); }
+  .pill-slate { background: #F1F5F9; color: var(--muted); }
+
+  /* ==================== SLIDE 2: STEP BUTTONS & LIVE FEED ==================== */
+  .step-bar {
     display: flex;
-    flex-direction: column;
+    align-items: center;
     gap: 6px;
   }
-  .beat-n { font-size: 12px; font-weight: 700; color: var(--blue); }
-  .beat-h { font-size: 15.5px; font-weight: 700; color: var(--navy); }
-
-  .cta-launch {
-    display: inline-flex; align-items: center; gap: 9px;
-    text-decoration: none; background: var(--blue); color: #fff;
-    font-size: 16px; font-weight: 700; padding: 14px 28px;
-    border-radius: 10px; box-shadow: 0 4px 14px rgba(30, 79, 216, 0.25);
-    transition: background 0.15s ease, transform 0.15s ease;
+  .step-dot-btn {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--white);
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.15s ease;
   }
-  .cta-launch:hover { background: var(--blue-hover); transform: translateY(-1px); }
+  .step-dot-btn:hover { border-color: var(--border-hover); color: var(--navy); }
+  .step-dot-btn.active {
+    background: var(--navy);
+    border-color: var(--navy);
+    color: #fff;
+  }
+
+  .check-tick {
+    width: 22px; height: 22px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 11.5px; font-weight: 800; flex-shrink: 0;
+    border: 1.5px solid #CBD5E1;
+    color: #94A3B8;
+    background: #FFFFFF;
+    transition: all 0.28s ease;
+  }
+  .check-tick.ok { background: var(--green); border-color: var(--green); color: #fff; }
+  .check-tick.conflict { background: var(--rose); border-color: var(--rose); color: #fff; }
+  .check-tick.missing { border-style: dashed; border-color: var(--amber); color: var(--amber); background: var(--amber-bg); }
+  .check-tick.active-pulse {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 4px rgba(30, 79, 216, 0.14);
+  }
+
+  .ledger-foot {
+    padding: 14px 24px;
+    border-top: 1px solid var(--border);
+    background: #FAFBFD;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .ledger-foot strong { color: var(--navy); font-weight: 700; }
+
+  /* ==================== SLIDE 2: AGENT FLEET ==================== */
+  .fleet-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .fleet-stats div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: #FAFBFD;
+  }
+  .fleet-stats strong {
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--navy);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+  .fleet-stats span { font-size: 11.5px; color: var(--subtle); font-weight: 500; }
+
+  .team-list {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .team-row {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 14px;
+    padding: 0 24px;
+    border-bottom: 1px solid #F1F5F9;
+  }
+  .team-row:last-child { border-bottom: 0; }
+  .agent-ico {
+    width: 30px; height: 30px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 11px; font-weight: 800;
+  }
+  .agent-ico.gate { border-radius: 8px; }
+  .team-name { font-size: 14.5px; font-weight: 600; color: var(--navy); }
+  .team-meta { font-size: 12px; color: var(--subtle); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .team-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .team-dots { display: flex; gap: 5px; }
+  .team-dots i {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: #E2E8F0;
+    transition: background 0.2s ease;
+  }
+  .team-state { font-size: 12px; font-weight: 700; color: #94A3B8; font-variant-numeric: tabular-nums; }
+
+  @media (max-height: 760px) {
+    .ledger-big { font-size: 34px; }
+    .fleet-stats { margin-top: 10px; }
+    .fleet-stats div { padding: 5px 8px; }
+    .fleet-stats strong { font-size: 15px; }
+  }
+
+  /* ==================== SLIDE 3: BIG PICTURE PIPELINE ==================== */
+  .pipe-card {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 0;
+  }
+  .pipe-stage {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 20px;
+    min-height: 0;
+  }
+  .pipe-stage svg {
+    width: 100%;
+    height: 100%;
+    max-height: 500px;
+  }
+
+  .pipe-caption {
+    height: 46px;
+    padding: 0 20px;
+    border-top: 1px solid var(--border);
+    background: var(--white);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-shrink: 0;
+  }
+  .caption-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--ink);
+    min-width: 0;
+  }
+  .caption-left code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    background: #F1F5F9;
+    padding: 1px 6px;
+    border-radius: 4px;
+    color: var(--navy);
+  }
+
+  .tech-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  .logos {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .logo-item {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 7px 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--navy);
+  }
+  .eval-summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .eval-summary strong { color: var(--navy); font-weight: 700; }
 
   /* ==================== ANIMATIONS ==================== */
-  .flow-dash { stroke-dasharray: 5 5; animation: flowMove 1.4s linear infinite; }
-  .flow-dash-slow { stroke-dasharray: 6 6; animation: flowMove 2.6s linear infinite; }
-  @keyframes flowMove { from { stroke-dashoffset: 20; } to { stroke-dashoffset: 0; } }
-
-  .scan-bar { animation: scanMove 3.2s ease-in-out infinite; }
-  @keyframes scanMove {
-    0%, 100% { transform: translateY(0); opacity: 0.7; }
-    50% { transform: translateY(54px); opacity: 0.25; }
+  .dash-move {
+    stroke-dasharray: 5 5;
+    animation: dashRun 1.5s linear infinite;
+  }
+  .dash-move-slow {
+    stroke-dasharray: 6 6;
+    animation: dashRun 2.8s linear infinite;
+  }
+  @keyframes dashRun {
+    from { stroke-dashoffset: 20; }
+    to { stroke-dashoffset: 0; }
   }
 
-  .pipe-node { cursor: pointer; transition: filter 0.18s ease; }
-  .pipe-node:hover { filter: drop-shadow(0 4px 10px rgba(11, 26, 60, 0.08)); }
+  .pipe-box {
+    cursor: pointer;
+    transition: filter 0.16s ease;
+  }
+  .pipe-box:hover {
+    filter: drop-shadow(0 4px 10px rgba(11, 26, 60, 0.08));
+  }
 
-  body.paused *, body.paused *::before, body.paused *::after { animation-play-state: paused !important; }
+  /* Smooth solar panel drop animation */
+  .pv-panel {
+    transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.45s ease;
+  }
+  .pv-panel.off {
+    transform: translateY(-28px);
+    opacity: 0;
+  }
+  .pv-panel.on {
+    transform: translateY(0);
+    opacity: 1;
+  }
+
+  .iso-zone {
+    transition: fill 0.4s ease, stroke 0.4s ease, opacity 0.4s ease;
+  }
+
+  body.paused *, body.paused *::before, body.paused *::after {
+    animation-play-state: paused !important;
+  }
 
   @media (max-width: 980px) {
-    .split-main, .pipe-footer { grid-template-columns: 1fr; }
-    .kpi-row-4, .beat-grid { grid-template-columns: repeat(2, 1fr); }
-    .brand-tag { display: none; }
+    .grid-2 { grid-template-columns: 1fr; flex: none; }
+    .visual-box { min-height: 420px; }
+    .ledger-row, .team-row { min-height: 60px; }
+    .brand-meta, .head-sub { display: none; }
   }
 </style>
 </head>
 <body>
 
+<!-- TOP NAVIGATION -->
 <header class="topbar">
   <div class="brand">
     <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
@@ -448,20 +596,20 @@
       <path d="M15 9.5L19.5 14L15 18.5" stroke="#93C5FD" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
     <span class="brand-name">Site Visit Copilot</span>
-    <span class="brand-tag">Reonic · Big Berlin Hack 2026</span>
+    <span class="brand-meta">Reonic · Big Berlin Hack 2026</span>
   </div>
 
-  <nav class="segmented" aria-label="Presentation sections">
-    <button class="seg-btn active" data-act="0"><span class="seg-num">01</span> Problem</button>
-    <button class="seg-btn" data-act="1"><span class="seg-num">02</span> Solution</button>
-    <button class="seg-btn" data-act="2"><span class="seg-num">03</span> Pipeline</button>
-    <button class="seg-btn" data-act="3"><span class="seg-num">04</span> Live Demo</button>
+  <nav class="nav" aria-label="Slides">
+    <button class="nav-btn active" data-slide="0"><span class="nav-n">01</span> Problem</button>
+    <button class="nav-btn" data-slide="1"><span class="nav-n">02</span> Solution</button>
+    <button class="nav-btn" data-slide="2"><span class="nav-n">03</span> Pipeline</button>
   </nav>
 
-  <div class="controls">
-    <button class="btn" id="btnPause" title="Pause (P)">Pause</button>
+  <div class="actions">
+    <button class="btn" id="btnPause" title="Pause / Resume (P)">Pause</button>
     <button class="btn" id="btnPrev" title="Previous (←)">←</button>
-    <button class="btn btn-primary" id="btnNext" title="Next (→)">Next →</button>
+    <button class="btn" id="btnNext" title="Next (→)">→</button>
+    <a class="btn btn-primary" href="http://localhost:8000" target="_blank" rel="noopener">Live Demo ↗</a>
     <button class="btn" id="btnFull" title="Fullscreen (F)" aria-label="Fullscreen">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
@@ -473,136 +621,174 @@
 <main class="stage">
 
   <!-- =========================================================
-       ACT 1 · THE PROBLEM
+       SLIDE 1 · THE PROBLEM
        ========================================================= -->
-  <section class="act active" id="act-0">
-    <div class="act-head">
-      <div>
-        <div class="eyebrow rose">01 · The Problem</div>
-        <h1>Repeat site visits &amp; hidden surprises</h1>
-      </div>
-      <span class="chip chip-slate">Capacity is the bottleneck</span>
+  <section class="slide active" id="slide-0">
+    <div class="head">
+      <h1>Repeat site visits &amp; hidden surprises</h1>
+      <span class="head-sub">Installer capacity is the bottleneck</span>
     </div>
 
-    <div class="split-main">
-      <div class="card canvas-card">
-        <div class="card-bar">
-          <span class="card-bar-title">Manual re-verification across homes</span>
-          <span class="chip chip-rose" id="vanBadge">Hartmann · 2nd visit (+€350)</span>
+    <div class="grid-2">
+      <!-- Left: Clean Isometric Dispatch Map (No Overlapping Labels) -->
+      <div class="surface visual-box">
+        <div class="visual-bar">
+          <span class="visual-title">From site visit to install day</span>
+          <span class="pill pill-blue" id="mapStatus">Hartmann · first site visit</span>
         </div>
+        <div class="visual-canvas drafting">
+          <svg id="mapSvg" viewBox="0 0 760 460" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- Soft Curved Road Paths (HQ at 380,235) -->
+            <path id="road-0" d="M 380 235 C 290 215, 225 165, 165 110" stroke="#CBD5E1" stroke-width="2"/>
+            <path id="trail-0" d="M 165 110 C 250 118, 315 168, 380 235" stroke="#E11D48" stroke-width="2" class="dash-move" opacity="0"/>
 
-        <div class="canvas-body drafting-surface">
-          <svg viewBox="0 0 720 420" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M 360 210 Q 245 170 142 96" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="5 5"/>
-            <path d="M 142 96 Q 260 95 360 210" stroke="#E11D48" stroke-width="2" class="flow-dash" opacity="0.65"/>
+            <path id="road-1" d="M 380 235 C 470 215, 535 165, 595 110" stroke="#CBD5E1" stroke-width="2"/>
+            <path id="trail-1" d="M 595 110 C 510 118, 445 168, 380 235" stroke="#D97706" stroke-width="2" class="dash-move" opacity="0"/>
 
-            <path d="M 360 210 Q 475 170 578 96" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="5 5"/>
-            <path d="M 578 96 Q 465 95 360 210" stroke="#D97706" stroke-width="2" class="flow-dash" opacity="0.65"/>
+            <path id="road-2" d="M 380 235 C 290 255, 225 310, 165 360" stroke="#CBD5E1" stroke-width="2"/>
+            <path id="trail-2" d="M 165 360 C 250 352, 315 300, 380 235" stroke="#E11D48" stroke-width="2" class="dash-move" opacity="0"/>
 
-            <path d="M 360 210 Q 245 250 142 326" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="5 5"/>
-            <path d="M 142 326 Q 260 325 360 210" stroke="#E11D48" stroke-width="2" class="flow-dash" opacity="0.65"/>
+            <path id="road-3" d="M 380 235 C 470 255, 535 310, 595 360" stroke="#CBD5E1" stroke-width="2"/>
+            <path id="trail-3" d="M 595 360 C 510 352, 445 300, 380 235" stroke="#1E4FD8" stroke-width="2" class="dash-move" opacity="0"/>
 
-            <path d="M 360 210 Q 475 250 578 326" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="5 5"/>
-            <path d="M 578 326 Q 465 325 360 210" stroke="#1E4FD8" stroke-width="2" class="flow-dash" opacity="0.55"/>
-
-            <g transform="translate(360, 210)">
-              <circle r="44" fill="#FFFFFF" stroke="#1E4FD8" stroke-width="2"/>
-              <circle r="52" stroke="#BFDBFE" stroke-width="1.2" stroke-dasharray="4 4"/>
-              <rect x="-13" y="-15" width="26" height="20" rx="3" fill="#EFF4FF" stroke="#1E4FD8" stroke-width="1.6"/>
-              <rect x="-7" y="-10" width="4" height="4" rx="0.8" fill="#1E4FD8"/>
-              <rect x="3" y="-10" width="4" height="4" rx="0.8" fill="#1E4FD8"/>
-              <rect x="-3" y="-2" width="6" height="7" rx="1" fill="#1E4FD8"/>
-              <text y="22" text-anchor="middle" fill="#0B1A3C" font-size="11" font-weight="700">Installer HQ</text>
+            <!-- Center Node: Installer HQ (Label cleanly BELOW circle, never covered by van) -->
+            <g transform="translate(380, 235)">
+              <circle id="hqRing" r="40" stroke="#1E4FD8" stroke-width="3" fill="none" stroke-linecap="round" transform="rotate(-90)" stroke-dasharray="251.3" stroke-dashoffset="251.3" opacity="0"/>
+              <circle r="32" fill="#FFFFFF" stroke="#1E4FD8" stroke-width="2"/>
+              <rect x="-11" y="-10" width="22" height="19" rx="2.5" fill="#EFF4FF" stroke="#1E4FD8" stroke-width="1.6"/>
+              <rect x="-6" y="-5" width="4" height="4" rx="0.6" fill="#1E4FD8"/>
+              <rect x="2" y="-5" width="4" height="4" rx="0.6" fill="#1E4FD8"/>
+              <rect x="-2.5" y="2" width="5" height="7" rx="0.8" fill="#1E4FD8"/>
+              <rect x="-46" y="40" width="92" height="22" rx="6" fill="#FFFFFF" stroke="#E2E8F0"/>
+              <text id="hqLabel" y="55" text-anchor="middle" fill="#0B1A3C" font-size="11" font-weight="700">Installer HQ</text>
             </g>
 
-            <!-- Home A -->
-            <g transform="translate(142, 96)">
-              <rect x="-106" y="-40" width="212" height="80" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
-              <rect x="-106" y="-40" width="4" height="80" rx="2" fill="#E11D48"/>
-              <g transform="translate(-84, -12)" stroke="#0B1A3C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M 0 11 L 12 1 L 24 11"/><path d="M 4 9 V 22 H 20 V 9"/>
+            <!-- 4 Clean Architectural Home Nodes (rendered with crisp mini isometric houses) -->
+            <g id="home-0" transform="translate(150, 96)">
+              <rect x="-108" y="-42" width="216" height="84" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+              <!-- Mini Iso House -->
+              <g transform="translate(-74, 2)">
+                <polygon points="-18,-4 0,6 18,-4 0,-14" fill="#F1F5F9" stroke="#0B1A3C" stroke-width="1.4"/>
+                <polygon points="-18,-4 0,6 0,20 -18,10" fill="#FFFFFF" stroke="#0B1A3C" stroke-width="1.4"/>
+                <polygon points="0,6 18,-4 18,10 0,20" fill="#E2E8F0" stroke="#0B1A3C" stroke-width="1.4"/>
+                <polygon points="-20,-4 0,-20 20,-4 0,6" fill="#EFF4FF" stroke="#0B1A3C" stroke-width="1.4" stroke-linejoin="round"/>
               </g>
-              <text x="-48" y="-10" fill="#0B1A3C" font-size="13.5" font-weight="700">Hartmann</text>
-              <rect x="-48" y="4" width="124" height="22" rx="6" fill="#FFF1F2" stroke="#FECDD3"/>
-              <text x="14" y="19" text-anchor="middle" fill="#BE123C" font-size="11" font-weight="700">2nd visit · +€350</text>
+              <text x="-40" y="-10" fill="#0B1A3C" font-size="13.5" font-weight="700">Hartmann</text>
+              <text x="-40" y="9" fill="#64748B" font-size="11.5">Missing HAK photo</text>
+              <text x="-40" y="27" fill="#E11D48" font-size="11.5" font-weight="700">2nd visit · +€350</text>
             </g>
 
-            <!-- Home B -->
-            <g transform="translate(578, 96)">
-              <rect x="-106" y="-40" width="212" height="80" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
-              <rect x="-106" y="-40" width="4" height="80" rx="2" fill="#D97706"/>
-              <g transform="translate(-84, -12)" stroke="#0B1A3C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M 0 11 L 12 1 L 24 11"/><path d="M 4 9 V 22 H 20 V 9"/>
+            <g id="home-1" transform="translate(610, 96)">
+              <rect x="-108" y="-42" width="216" height="84" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+              <g transform="translate(-74, 2)">
+                <polygon points="-18,-4 0,6 18,-4 0,-14" fill="#F1F5F9" stroke="#0B1A3C" stroke-width="1.4"/>
+                <polygon points="-18,-4 0,6 0,20 -18,10" fill="#FFFFFF" stroke="#0B1A3C" stroke-width="1.4"/>
+                <polygon points="0,6 18,-4 18,10 0,20" fill="#E2E8F0" stroke="#0B1A3C" stroke-width="1.4"/>
+                <polygon points="-20,-4 0,-20 20,-4 0,6" fill="#FFFBEB" stroke="#0B1A3C" stroke-width="1.4" stroke-linejoin="round"/>
               </g>
-              <text x="-48" y="-10" fill="#0B1A3C" font-size="13.5" font-weight="700">Becker</text>
-              <rect x="-48" y="4" width="134" height="22" rx="6" fill="#FFFBEB" stroke="#FDE68A"/>
-              <text x="19" y="19" text-anchor="middle" fill="#B45309" font-size="11" font-weight="700">Fuse board · +€3,500</text>
+              <text x="-40" y="-10" fill="#0B1A3C" font-size="13.5" font-weight="700">Becker</text>
+              <text x="-40" y="9" fill="#64748B" font-size="11.5">1960s screw fuses</text>
+              <text x="-40" y="27" fill="#D97706" font-size="11.5" font-weight="700">Cabinet swap · +€3,500</text>
             </g>
 
-            <!-- Home C -->
-            <g transform="translate(142, 326)">
-              <rect x="-106" y="-40" width="212" height="80" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
-              <rect x="-106" y="-40" width="4" height="80" rx="2" fill="#E11D48"/>
-              <g transform="translate(-84, -12)" stroke="#0B1A3C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M 0 11 L 12 1 L 24 11"/><path d="M 4 9 V 22 H 20 V 9"/>
+            <g id="home-2" transform="translate(150, 364)">
+              <rect x="-108" y="-42" width="216" height="84" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+              <g transform="translate(-74, 2)">
+                <polygon points="-18,-4 0,6 18,-4 0,-14" fill="#F1F5F9" stroke="#0B1A3C" stroke-width="1.4"/>
+                <polygon points="-18,-4 0,6 0,20 -18,10" fill="#FFFFFF" stroke="#0B1A3C" stroke-width="1.4"/>
+                <polygon points="0,6 18,-4 18,10 0,20" fill="#E2E8F0" stroke="#0B1A3C" stroke-width="1.4"/>
+                <polygon points="-20,-4 0,-20 20,-4 0,6" fill="#FFF1F2" stroke="#0B1A3C" stroke-width="1.4" stroke-linejoin="round"/>
               </g>
-              <text x="-48" y="-10" fill="#0B1A3C" font-size="13.5" font-weight="700">Brandt</text>
-              <rect x="-48" y="4" width="130" height="22" rx="6" fill="#FFF1F2" stroke="#FECDD3"/>
-              <text x="17" y="19" text-anchor="middle" fill="#BE123C" font-size="11" font-weight="700">Asbestos · +€2,800</text>
+              <text x="-40" y="-10" fill="#0B1A3C" font-size="13.5" font-weight="700">Brandt</text>
+              <text x="-40" y="9" fill="#64748B" font-size="11.5">Asbestos roof</text>
+              <text x="-40" y="27" fill="#E11D48" font-size="11.5" font-weight="700">Install delay · +€2,800</text>
             </g>
 
-            <!-- Home D -->
-            <g transform="translate(578, 326)">
-              <rect x="-106" y="-40" width="212" height="80" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
-              <rect x="-106" y="-40" width="4" height="80" rx="2" fill="#1E4FD8"/>
-              <g transform="translate(-84, -12)" stroke="#0B1A3C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M 0 11 L 12 1 L 24 11"/><path d="M 4 9 V 22 H 20 V 9"/>
+            <g id="home-3" transform="translate(610, 364)">
+              <rect x="-108" y="-42" width="216" height="84" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+              <g transform="translate(-74, 2)">
+                <polygon points="-18,-4 0,6 18,-4 0,-14" fill="#F1F5F9" stroke="#0B1A3C" stroke-width="1.4"/>
+                <polygon points="-18,-4 0,6 0,20 -18,10" fill="#FFFFFF" stroke="#0B1A3C" stroke-width="1.4"/>
+                <polygon points="0,6 18,-4 18,10 0,20" fill="#E2E8F0" stroke="#0B1A3C" stroke-width="1.4"/>
+                <polygon points="-20,-4 0,-20 20,-4 0,6" fill="#EFF4FF" stroke="#0B1A3C" stroke-width="1.4" stroke-linejoin="round"/>
               </g>
-              <text x="-48" y="-10" fill="#0B1A3C" font-size="13.5" font-weight="700">Fischer</text>
-              <rect x="-48" y="4" width="128" height="22" rx="6" fill="#EFF4FF" stroke="#BFDBFE"/>
-              <text x="16" y="19" text-anchor="middle" fill="#1E4FD8" font-size="11" font-weight="700">Paperwork · 30 min</text>
+              <text x="-40" y="-10" fill="#0B1A3C" font-size="13.5" font-weight="700">Fischer</text>
+              <text x="-40" y="9" fill="#64748B" font-size="11.5">25 photos · 30m talk</text>
+              <text x="-40" y="27" fill="#1E4FD8" font-size="11.5" font-weight="700">Manual entry · 30 min</text>
             </g>
 
-            <!-- Moving Service Van -->
-            <g id="vanSprite" transform="translate(360, 210)">
-              <circle r="18" fill="#FFFFFF" stroke="#1E4FD8" stroke-width="2"/>
-              <rect x="-10" y="-6" width="15" height="10" rx="2" fill="#1E4FD8"/>
-              <path d="M 5 -3 H 9 L 11 0 V 4 H 5 Z" fill="#60A5FA"/>
-              <circle cx="-5" cy="5.5" r="2.2" fill="#0B1A3C"/>
-              <circle cx="7.5" cy="5.5" r="2.2" fill="#0B1A3C"/>
+            <!-- Smooth Moving Service Van (Travels along edges, starts outside center label) -->
+            <g id="vanSprite" transform="translate(380, 235)">
+              <circle id="vanBody" r="16" fill="#1E4FD8"/>
+              <rect x="-8" y="-4.5" width="11" height="7.5" rx="1.5" fill="#FFFFFF"/>
+              <path d="M 3 -2.5 H 6.5 L 8.5 0 V 3 H 3 Z" fill="#93C5FD"/>
+              <circle cx="-4" cy="4.2" r="1.8" fill="#0B1A3C"/>
+              <circle cx="5.5" cy="4.2" r="1.8" fill="#0B1A3C"/>
+            </g>
+
+            <!-- Speech bubble for what happens at the house -->
+            <g id="mapCallout" opacity="0">
+              <rect x="-90" y="-13" width="180" height="26" rx="13" fill="#FFFFFF" stroke="#E11D48" stroke-width="1.4"/>
+              <text y="4" text-anchor="middle" fill="#E11D48" font-size="11.5" font-weight="700"></text>
             </g>
           </svg>
         </div>
       </div>
 
-      <div class="side-col">
-        <div class="card metric-hero">
-          <div class="metric-top">
+      <!-- Right: Full-Height Matched Cost Ledger -->
+      <div class="surface ledger">
+        <div class="ledger-top">
+          <div class="ledger-label">
             <span>Avoidable cost · 4 visits</span>
-            <span class="chip chip-amber" id="tripCount">Truck rolls: 2</span>
+            <span class="pill pill-slate" id="tripBadge">Extra trips: 0</span>
           </div>
-          <div class="metric-num" id="costCounter">€0</div>
+          <div class="ledger-big" id="costBig">€0</div>
+          <div class="ledger-time" id="timeBig">+ 0 min typing the checklist</div>
         </div>
 
-        <div class="issue-list">
-          <div class="issue-item" id="row-0">
-            <span class="issue-t">2nd visit for missing photo</span>
-            <span class="chip chip-rose">+€350</span>
+        <div class="ledger-rows">
+          <div class="ledger-row" id="prow-0">
+            <div class="row-left">
+              <span class="dot dot-rose"></span>
+              <div>
+                <div class="row-name">Second visit for missing photo</div>
+                <div class="row-meta">HAK box missed on day 1</div>
+              </div>
+            </div>
+            <span class="row-val rose">+€350</span>
           </div>
 
-          <div class="issue-item amber" id="row-1">
-            <span class="issue-t">Hidden 1960s fuse board</span>
-            <span class="chip chip-amber">+€3,500</span>
+          <div class="ledger-row" id="prow-1">
+            <div class="row-left">
+              <span class="dot dot-amber"></span>
+              <div>
+                <div class="row-name">Unplanned cabinet swap</div>
+                <div class="row-meta">Screw-in fuses found on install day</div>
+              </div>
+            </div>
+            <span class="row-val amber">+€3,500</span>
           </div>
 
-          <div class="issue-item" id="row-2">
-            <span class="issue-t">Asbestos roof surprise</span>
-            <span class="chip chip-rose">+€2,800</span>
+          <div class="ledger-row" id="prow-2">
+            <div class="row-left">
+              <span class="dot dot-rose"></span>
+              <div>
+                <div class="row-name">Asbestos roof surprise</div>
+                <div class="row-meta">Install day · crew sent home</div>
+              </div>
+            </div>
+            <span class="row-val rose">+€2,800</span>
           </div>
 
-          <div class="issue-item blue" id="row-3">
-            <span class="issue-t">Manual 76-item checklist</span>
-            <span class="chip chip-blue">30 min</span>
+          <div class="ledger-row" id="prow-3">
+            <div class="row-left">
+              <span class="dot dot-blue"></span>
+              <div>
+                <div class="row-name">Manual checklist entry</div>
+                <div class="row-meta">76 checklist items typed by hand</div>
+              </div>
+            </div>
+            <span class="row-val blue">30 min</span>
           </div>
         </div>
       </div>
@@ -610,457 +796,311 @@
   </section>
 
   <!-- =========================================================
-       ACT 2 · THE SOLUTION
+       SLIDE 2 · THE SOLUTION (Agent fleet verifying many visits)
        ========================================================= -->
-  <section class="act" id="act-1">
-    <div class="act-head">
-      <div>
-        <div class="eyebrow emerald">02 · The Solution</div>
-        <h1>AI agents verify while you install</h1>
+  <section class="slide" id="slide-1">
+    <div class="head">
+      <h1>Agents verify every visit, in parallel</h1>
+      <div class="step-bar">
+        <span class="head-sub" id="fleetSub">12 agents · 6 live visits</span>
+        <button class="step-dot-btn" id="fleetReplay">Replay day</button>
       </div>
-      <span class="chip chip-emerald">Zero guesses · 100% grounded</span>
     </div>
 
-    <div class="split-main">
-      <div class="card canvas-card">
-        <div class="card-bar">
-          <span class="card-bar-title">Automated site verification</span>
-          <span class="chip chip-blue">Live agents</span>
+    <div class="grid-2">
+      <!-- Left: fleet of visits, agents fly between checklists -->
+      <div class="surface visual-box">
+        <div class="visual-bar">
+          <span class="visual-title">Live fleet · 6 visits checked at once</span>
+          <span class="pill pill-blue" id="fleetBanner">Agents dispatched</span>
         </div>
-
-        <div class="canvas-body drafting-surface">
-          <svg viewBox="0 0 680 390" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M 164 86 C 218 86, 232 132, 276 144" stroke="#1E4FD8" stroke-width="1.6" class="flow-dash"/>
-            <path d="M 516 86 C 462 86, 448 132, 404 144" stroke="#4F46E5" stroke-width="1.6" class="flow-dash"/>
-            <path d="M 164 304 C 218 304, 236 266, 278 248" stroke="#059669" stroke-width="1.6" class="flow-dash"/>
-            <path d="M 516 304 C 462 304, 444 266, 402 248" stroke="#D97706" stroke-width="1.6" class="flow-dash"/>
-
-            <g transform="translate(340, 206)">
-              <line x1="-135" y1="74" x2="135" y2="74" stroke="#CBD5E1" stroke-width="1.5"/>
-              <rect x="-86" y="-12" width="172" height="86" rx="4" fill="#FFFFFF" stroke="#0B1A3C" stroke-width="2"/>
-              <path d="M -100 -10 L 0 -84 L 100 -10 Z" fill="#F1F5F9" stroke="#0B1A3C" stroke-width="2" stroke-linejoin="round"/>
-
-              <polygon points="-56,-22 -6,-59 20,-59 -30,-22" fill="#1E4FD8" stroke="#FFFFFF" stroke-width="1.2"/>
-              <polygon points="-22,-22 28,-59 54,-59 4,-22" fill="#2563EB" stroke="#FFFFFF" stroke-width="1.2"/>
-              <line x1="-43" y1="-31" x2="7" y2="-31" stroke="#93C5FD" stroke-width="0.8"/>
-              <line x1="-31" y1="-41" x2="19" y2="-41" stroke="#93C5FD" stroke-width="0.8"/>
-              <line x1="-9" y1="-31" x2="41" y2="-31" stroke="#93C5FD" stroke-width="0.8"/>
-              <line x1="3" y1="-41" x2="53" y2="-41" stroke="#93C5FD" stroke-width="0.8"/>
-
-              <rect x="-64" y="-65" width="126" height="48" rx="4" stroke="#1E4FD8" stroke-width="1.6" stroke-dasharray="4 3"/>
-              <rect x="-64" y="-81" width="84" height="16" rx="4" fill="#1E4FD8"/>
-              <text x="-22" y="-70" text-anchor="middle" fill="#FFFFFF" font-size="8.5" font-weight="700">box_2d · Roof</text>
-
-              <rect x="-84" y="-8" width="168" height="2" fill="#1E4FD8" class="scan-bar"/>
-
-              <rect x="-64" y="18" width="46" height="44" rx="4" fill="#FFF1F2" stroke="#E11D48" stroke-width="1.8"/>
-              <circle cx="-49" cy="34" r="4.5" fill="#FFFFFF" stroke="#E11D48" stroke-width="1.5"/>
-              <circle cx="-33" cy="34" r="4.5" fill="#FFFFFF" stroke="#E11D48" stroke-width="1.5"/>
-              <rect x="-54" y="46" width="26" height="8" rx="1.5" fill="#FECDD3"/>
-              <rect x="-68" y="3" width="60" height="14" rx="4" fill="#E11D48"/>
-              <text x="-38" y="13" text-anchor="middle" fill="#FFFFFF" font-size="8" font-weight="700">Conflict</text>
-
-              <rect x="20" y="24" width="48" height="38" rx="4" fill="#ECFDF5" stroke="#059669" stroke-width="1.8"/>
-              <circle cx="40" cy="43" r="10" stroke="#059669" stroke-width="1.5" fill="#FFFFFF"/>
-              <circle cx="40" cy="43" r="2.8" fill="#059669"/>
-              <rect x="18" y="8" width="54" height="14" rx="4" fill="#059669"/>
-              <text x="45" y="18" text-anchor="middle" fill="#FFFFFF" font-size="8" font-weight="700">Verified</text>
-            </g>
-
-            <g transform="translate(88, 86)">
-              <rect x="-76" y="-28" width="152" height="56" rx="10" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.5"/>
-              <text x="-60" y="-5" fill="#1E4FD8" font-size="10" font-weight="700">GEMINI VISION</text>
-              <text x="-60" y="14" fill="#0B1A3C" font-size="12.5" font-weight="700">Photo Sort &amp; OCR</text>
-            </g>
-
-            <g transform="translate(592, 86)">
-              <rect x="-76" y="-28" width="152" height="56" rx="10" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1.5"/>
-              <text x="-60" y="-5" fill="#4F46E5" font-size="10" font-weight="700">GEMINI + GRADIUM</text>
-              <text x="-60" y="14" fill="#0B1A3C" font-size="12.5" font-weight="700">Audio &amp; Voice</text>
-            </g>
-
-            <g transform="translate(88, 304)">
-              <rect x="-76" y="-28" width="152" height="56" rx="10" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1.5"/>
-              <text x="-60" y="-5" fill="#059669" font-size="10" font-weight="700">PYTHON ENGINE</text>
-              <text x="-60" y="14" fill="#0B1A3C" font-size="12.5" font-weight="700">Reconcile &amp; € Risk</text>
-            </g>
-
-            <g transform="translate(592, 304)">
-              <rect x="-76" y="-28" width="152" height="56" rx="10" fill="#FFFFFF" stroke="#FDE68A" stroke-width="1.5"/>
-              <text x="-60" y="-5" fill="#B45309" font-size="10" font-weight="700">HOMEOWNER QR</text>
-              <text x="-60" y="14" fill="#0B1A3C" font-size="12.5" font-weight="700">Remote Follow-Up</text>
-            </g>
+        <div class="visual-canvas drafting">
+          <svg id="fleetSvg" viewBox="0 0 952 656" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <pattern id="fleetHatch" width="0.9" height="0.9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <line x1="0" y1="0" x2="0" y2="0.9" stroke="#CBD5E1" stroke-width="0.35"/>
+              </pattern>
+            </defs>
+            <g id="fleetCards"></g>
+            <g id="fleetDock"></g>
+            <g id="fleetAgents"></g>
+            <g id="fleetDayDone" opacity="0"></g>
           </svg>
         </div>
       </div>
 
-      <div class="agent-list">
-        <div class="agent-row">
-          <div class="icon-box" style="background:#EFF4FF; color:#1E4FD8;">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>
+      <!-- Right: fleet totals + what every agent is doing -->
+      <div class="surface ledger">
+        <div class="ledger-top" style="padding:18px 24px 16px;">
+          <div class="ledger-label">
+            <span>Risk caught before install · today</span>
+            <span class="pill pill-blue" id="busyPill">0 / 12 busy</span>
           </div>
-          <div style="flex:1;">
-            <div class="agent-h">
-              <span>Blind Photo &amp; Speech Check</span>
-              <span class="chip chip-blue">Gemini 3.5 Flash</span>
-            </div>
-            <p class="agent-p">Auto-sorts photos, OCRs meters, flags conflicts</p>
-          </div>
-        </div>
-
-        <div class="agent-row">
-          <div class="icon-box" style="background:#EEF2FF; color:#4F46E5;">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
-          </div>
-          <div style="flex:1;">
-            <div class="agent-h">
-              <span>On-Site Voice Notes</span>
-              <span class="chip chip-indigo">Gradium STT</span>
-            </div>
-            <p class="agent-p">5-second update → checklist refreshed in ~7 s</p>
+          <div class="ledger-big" id="riskBig">€0</div>
+          <div class="fleet-stats">
+            <div><strong id="stVisits">0 / 12</strong><span>visits ready</span></div>
+            <div><strong id="stItems">0</strong><span>items verified</span></div>
+            <div><strong id="stFlags">0</strong><span>conflicts flagged</span></div>
           </div>
         </div>
 
-        <div class="agent-row">
-          <div class="icon-box" style="background:#ECFDF5; color:#059669;">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-          </div>
-          <div style="flex:1;">
-            <div class="agent-h">
-              <span>Deterministic Guardrails</span>
-              <span class="chip chip-emerald">Pure Python</span>
-            </div>
-            <p class="agent-p">Verbatim quotes · human locks · € risk</p>
-          </div>
-        </div>
+        <div class="team-list" id="teamList"></div>
 
-        <div class="agent-row">
-          <div class="icon-box" style="background:#FFFBEB; color:#D97706;">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v3h-3M14 20h6"/></svg>
-          </div>
-          <div style="flex:1;">
-            <div class="agent-h">
-              <span>Homeowner QR Follow-Up</span>
-              <span class="chip chip-amber">Zero re-visits</span>
-            </div>
-            <p class="agent-p">1-click mobile upload closes gaps remotely</p>
-          </div>
+        <div class="ledger-foot">
+          <span><strong>97.9%</strong> eval accuracy</span>
+          <span><strong>0</strong> hallucinations</span>
+          <span><strong id="stSecond">0</strong> 2nd visits</span>
         </div>
       </div>
-    </div>
-
-    <div class="kpi-row-4">
-      <div class="kpi-card"><strong>97.9%</strong><span>eval accuracy</span></div>
-      <div class="kpi-card"><strong>0</strong><span>hallucinations</span></div>
-      <div class="kpi-card"><strong>75 / 75</strong><span>photos sorted</span></div>
-      <div class="kpi-card"><strong>43 / 44</strong><span>traps caught</span></div>
     </div>
   </section>
 
   <!-- =========================================================
-       ACT 3 · FULL SYSTEM PIPELINE
+       SLIDE 3 · FULL SYSTEM PIPELINE (Clean Big Picture)
        ========================================================= -->
-  <section class="act" id="act-2">
-    <div class="act-head" style="margin-bottom:14px;">
-      <div>
-        <div class="eyebrow">03 · System Pipeline</div>
-        <h1>Models perceive. Python decides.</h1>
-      </div>
+  <section class="slide" id="slide-2">
+    <div class="head">
+      <h1>Models perceive. Python decides.</h1>
       <div style="display:flex; gap:8px;">
-        <button class="btn btn-primary" id="btnTrace">Trace a visit</button>
+        <button class="btn" id="btnTrace">Trace visit</button>
         <button class="btn" id="btnReset">Reset</button>
       </div>
     </div>
 
-    <div class="pipe-layout">
-      <div class="card pipe-canvas drafting-surface">
-        <svg viewBox="0 0 1240 410" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <div class="surface pipe-card">
+      <div class="pipe-stage drafting">
+        <svg viewBox="0 0 1280 480" fill="none" xmlns="http://www.w3.org/2000/svg">
           <defs>
-            <linearGradient id="gemGrad" x1="0" y1="0" x2="1" y2="1">
+            <linearGradient id="gemG" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stop-color="#4285F4"/>
               <stop offset="55%" stop-color="#7C3AED"/>
               <stop offset="100%" stop-color="#06B6D4"/>
             </linearGradient>
-            <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <marker id="mBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
               <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#1E4FD8"/>
             </marker>
-            <marker id="arrIndigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#4F46E5"/>
+            <marker id="mSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#64748B"/>
             </marker>
-            <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <marker id="mGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
               <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#059669"/>
             </marker>
-            <marker id="arrAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <marker id="mTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#0F766E"/>
+            </marker>
+            <marker id="mAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
               <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#D97706"/>
             </marker>
           </defs>
 
-          <rect x="360" y="14" width="286" height="324" rx="16" fill="#EFF4FF" fill-opacity="0.55" stroke="#BFDBFE" stroke-dasharray="5 4"/>
-          <text x="503" y="34" text-anchor="middle" fill="#1E4FD8" font-size="10.5" font-weight="700" letter-spacing="0.8">AI PERCEPTION (BLIND PARALLEL)</text>
+          <!-- Clean Column Headers (Subtle Architectural Alignment) -->
+          <text x="98" y="34" text-anchor="middle" fill="#64748B" font-size="11" font-weight="700" letter-spacing="0.8">1 · CAPTURE</text>
+          <text x="306" y="34" text-anchor="middle" fill="#64748B" font-size="11" font-weight="700" letter-spacing="0.8">2 · INGEST</text>
+          <text x="580" y="34" text-anchor="middle" fill="#1E4FD8" font-size="11" font-weight="700" letter-spacing="0.8">3 · BLIND AI PERCEPTION</text>
+          <text x="874" y="34" text-anchor="middle" fill="#059669" font-size="11" font-weight="700" letter-spacing="0.8">4 · PYTHON ENGINE</text>
+          <text x="1152" y="34" text-anchor="middle" fill="#0B1A3C" font-size="11" font-weight="700" letter-spacing="0.8">5 · INSTALLER COPILOT</text>
 
-          <rect x="668" y="14" width="348" height="324" rx="16" fill="#ECFDF5" fill-opacity="0.55" stroke="#A7F3D0" stroke-dasharray="5 4"/>
-          <text x="842" y="34" text-anchor="middle" fill="#047857" font-size="10.5" font-weight="700" letter-spacing="0.8">DETERMINISTIC PYTHON</text>
+          <!-- Smooth Bezier Connectors -->
+          <path id="c0" d="M 180 192 L 222 192" stroke="#94A3B8" stroke-width="1.8" class="dash-move" marker-end="url(#mSlate)"/>
+          <path id="c1a" d="M 388 172 C 414 172, 418 118, 444 118" stroke="#1E4FD8" stroke-width="1.8" class="dash-move" marker-end="url(#mBlue)"/>
+          <path id="c1b" d="M 388 212 C 414 212, 418 272, 444 272" stroke="#1E4FD8" stroke-width="1.8" class="dash-move" marker-end="url(#mBlue)"/>
+          <path id="c2a" d="M 716 118 C 744 118, 748 172, 774 172" stroke="#059669" stroke-width="1.8" class="dash-move" marker-end="url(#mGreen)"/>
+          <path id="c2b" d="M 716 272 C 744 272, 748 212, 774 212" stroke="#059669" stroke-width="1.8" class="dash-move" marker-end="url(#mGreen)"/>
+          <path id="c3" d="M 974 192 L 1034 192" stroke="#059669" stroke-width="1.8" class="dash-move" marker-end="url(#mGreen)"/>
+          <path id="c4" d="M 875 318 L 875 340" stroke="#0F766E" stroke-width="1.8" class="dash-move" marker-end="url(#mTeal)"/>
+          <path id="c5" d="M 974 375 C 1008 375, 1008 300, 1034 300" stroke="#0F766E" stroke-width="1.8" class="dash-move" marker-end="url(#mTeal)"/>
 
-          <path id="p0" d="M 164 176 L 198 176" stroke="#1E4FD8" stroke-width="2" class="flow-dash" marker-end="url(#arrBlue)"/>
-          <path id="p1a" d="M 338 156 C 354 156, 358 112, 376 112" stroke="#1E4FD8" stroke-width="2" class="flow-dash" marker-end="url(#arrBlue)"/>
-          <path id="p1b" d="M 338 196 C 354 196, 358 262, 376 262" stroke="#4F46E5" stroke-width="2" class="flow-dash" marker-end="url(#arrIndigo)"/>
-          <path id="p2a" d="M 630 112 C 652 112, 658 156, 682 156" stroke="#1E4FD8" stroke-width="2" class="flow-dash" marker-end="url(#arrBlue)"/>
-          <path id="p2b" d="M 630 262 C 652 262, 658 196, 682 196" stroke="#4F46E5" stroke-width="2" class="flow-dash" marker-end="url(#arrIndigo)"/>
-          <path id="p3" d="M 826 176 L 856 176" stroke="#059669" stroke-width="2" class="flow-dash" marker-end="url(#arrGreen)"/>
-          <path id="p4" d="M 1002 176 L 1034 176" stroke="#059669" stroke-width="2" class="flow-dash" marker-end="url(#arrGreen)"/>
+          <!-- Feedback Loop: homeowner form + voice notes -> Ingest -->
+          <path id="cLoop" d="M 1152 332 L 1152 434 C 1152 448, 1142 452, 1126 452 L 324 452 C 310 452, 306 444, 306 430 L 306 300"
+                stroke="#D97706" stroke-width="1.6" class="dash-move-slow" marker-end="url(#mAmber)"/>
+          <rect x="557" y="439" width="350" height="26" rx="13" fill="#FFFFFF" stroke="#FDE68A" stroke-width="1.3"/>
+          <text x="732" y="456" text-anchor="middle" fill="#B45309" font-size="11" font-weight="700">Incremental loop (~6 s): Homeowner form + Voice notes</text>
 
-          <path id="pLoop" d="M 1130 326 L 1130 368 C 1130 382, 1120 386, 1106 386 L 284 386 C 272 386, 268 378, 268 366 L 268 278"
-                stroke="#D97706" stroke-width="1.8" class="flow-dash-slow" marker-end="url(#arrAmber)"/>
-          <rect x="556" y="373" width="294" height="24" rx="12" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1.2"/>
-          <text x="703" y="389" text-anchor="middle" fill="#B45309" font-size="10.8" font-weight="700">Live loop (~6 s): QR photo + Voice note</text>
+          <!-- Clean Subtle Moving Flow Dots -->
+          <circle r="3.8" fill="#1E4FD8"><animateMotion dur="1.4s" repeatCount="indefinite"><mpath href="#c0"/></animateMotion></circle>
+          <circle r="3.8" fill="#1E4FD8"><animateMotion dur="1.7s" repeatCount="indefinite"><mpath href="#c1a"/></animateMotion></circle>
+          <circle r="3.8" fill="#1E4FD8"><animateMotion dur="1.8s" begin="0.35s" repeatCount="indefinite"><mpath href="#c1b"/></animateMotion></circle>
+          <circle r="3.8" fill="#059669"><animateMotion dur="1.7s" begin="0.5s" repeatCount="indefinite"><mpath href="#c2a"/></animateMotion></circle>
+          <circle r="3.8" fill="#059669"><animateMotion dur="1.7s" begin="0.85s" repeatCount="indefinite"><mpath href="#c2b"/></animateMotion></circle>
+          <circle r="3.8" fill="#059669"><animateMotion dur="1.4s" begin="0.2s" repeatCount="indefinite"><mpath href="#c3"/></animateMotion></circle>
+          <circle r="3.4" fill="#0F766E"><animateMotion dur="0.9s" begin="0.4s" repeatCount="indefinite"><mpath href="#c4"/></animateMotion></circle>
+          <circle r="3.4" fill="#0F766E"><animateMotion dur="1.6s" begin="0.9s" repeatCount="indefinite"><mpath href="#c5"/></animateMotion></circle>
+          <circle r="3.8" fill="#D97706"><animateMotion dur="5.8s" repeatCount="indefinite"><mpath href="#cLoop"/></animateMotion></circle>
 
-          <circle r="4" fill="#1E4FD8"><animateMotion dur="1.4s" repeatCount="indefinite"><mpath href="#p0"/></animateMotion></circle>
-          <circle r="4" fill="#1E4FD8"><animateMotion dur="1.8s" repeatCount="indefinite"><mpath href="#p1a"/></animateMotion></circle>
-          <circle r="4" fill="#4F46E5"><animateMotion dur="1.9s" begin="0.3s" repeatCount="indefinite"><mpath href="#p1b"/></animateMotion></circle>
-          <circle r="4" fill="#1E4FD8"><animateMotion dur="1.7s" begin="0.5s" repeatCount="indefinite"><mpath href="#p2a"/></animateMotion></circle>
-          <circle r="4" fill="#4F46E5"><animateMotion dur="1.7s" begin="0.8s" repeatCount="indefinite"><mpath href="#p2b"/></animateMotion></circle>
-          <circle r="4" fill="#059669"><animateMotion dur="1.4s" begin="0.2s" repeatCount="indefinite"><mpath href="#p3"/></animateMotion></circle>
-          <circle r="4" fill="#059669"><animateMotion dur="1.4s" begin="0.6s" repeatCount="indefinite"><mpath href="#p4"/></animateMotion></circle>
-          <circle r="4" fill="#D97706"><animateMotion dur="5.6s" repeatCount="indefinite"><mpath href="#pLoop"/></animateMotion></circle>
+          <!-- COL 1: CAPTURE -->
+          <g class="pipe-box" data-pstage="0" transform="translate(18, 66)">
+            <rect width="162" height="252" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+            <text x="18" y="34" fill="#0B1A3C" font-size="14.5" font-weight="700">Field Input</text>
 
-          <!-- NODE 0 -->
-          <g class="pipe-node" data-stage="0" transform="translate(14, 70)">
-            <rect width="150" height="212" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
-            <text x="14" y="24" fill="#64748B" font-size="10" font-weight="700">00 · INPUTS</text>
-            <text x="14" y="42" fill="#0B1A3C" font-size="14" font-weight="700">Site Data</text>
+            <rect x="16" y="54" width="130" height="36" rx="8" fill="#F8FAFC" stroke="#E2E8F0"/>
+            <text x="28" y="76" fill="#0F172A" font-size="12" font-weight="600">Site photos</text>
 
-            <rect x="12" y="56" width="126" height="30" rx="7" fill="#F8FAFC" stroke="#E2E8F0"/>
-            <text x="22" y="75" fill="#0F172A" font-size="11.5" font-weight="600">Site photos</text>
+            <rect x="16" y="100" width="130" height="36" rx="8" fill="#F8FAFC" stroke="#E2E8F0"/>
+            <text x="28" y="122" fill="#0F172A" font-size="12" font-weight="600">Visit audio</text>
 
-            <rect x="12" y="94" width="126" height="30" rx="7" fill="#F8FAFC" stroke="#E2E8F0"/>
-            <text x="22" y="113" fill="#0F172A" font-size="11.5" font-weight="600">Visit audio</text>
+            <rect x="16" y="146" width="130" height="36" rx="8" fill="#F8FAFC" stroke="#E2E8F0"/>
+            <text x="28" y="168" fill="#0F172A" font-size="12" font-weight="600">Voice notes</text>
 
-            <rect x="12" y="132" width="126" height="30" rx="7" fill="#F8FAFC" stroke="#E2E8F0"/>
-            <text x="22" y="151" fill="#0F172A" font-size="11.5" font-weight="600">Voice notes</text>
-
-            <rect x="12" y="170" width="126" height="30" rx="7" fill="#EFF4FF" stroke="#BFDBFE"/>
-            <text x="22" y="189" fill="#1E4FD8" font-size="11.5" font-weight="600">Reonic JSON</text>
+            <rect x="16" y="192" width="130" height="36" rx="8" fill="#EFF4FF" stroke="#BFDBFE"/>
+            <text x="28" y="214" fill="#1E4FD8" font-size="12" font-weight="600">Visit checklist</text>
           </g>
 
-          <!-- NODE 1 -->
-          <g class="pipe-node" data-stage="1" transform="translate(200, 76)">
-            <rect width="138" height="198" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
-            <text x="14" y="24" fill="#1E4FD8" font-size="10" font-weight="700">01 · INGEST</text>
-            <text x="14" y="42" fill="#0B1A3C" font-size="14" font-weight="700">Sanitize</text>
+          <!-- COL 2: INGEST -->
+          <g class="pipe-box" data-pstage="1" transform="translate(224, 90)">
+            <rect width="164" height="204" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+            <text x="18" y="34" fill="#0B1A3C" font-size="14.5" font-weight="700">Sanitize</text>
 
-            <rect x="14" y="54" width="110" height="21" rx="5" fill="#ECFDF5" stroke="#A7F3D0"/>
-            <text x="69" y="68" text-anchor="middle" fill="#047857" font-size="10" font-weight="700">Aikido hardened</text>
-
-            <text x="14" y="98" fill="#334155" font-size="11.5">• Neutral IDs</text>
-            <text x="14" y="120" fill="#334155" font-size="11.5">• Strip EXIF</text>
-            <text x="14" y="142" fill="#334155" font-size="11.5">• PIL + ffmpeg</text>
-            <text x="14" y="178" fill="#64748B" font-size="10.5" font-weight="600">Python · FastAPI</text>
-          </g>
-
-          <!-- NODE 2 -->
-          <g class="pipe-node" data-stage="2" transform="translate(378, 50)">
-            <rect width="252" height="126" rx="12" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.8"/>
-            <g transform="translate(14, 14)">
-              <rect width="24" height="24" rx="6" fill="url(#gemGrad)"/>
-              <path d="M12 4 C12.6 9 15 11.4 20 12 C15 12.6 12.6 15 12 20 C11.4 15 9 12.6 4 12 C9 11.4 11.4 9 12 4 Z" fill="#FFFFFF"/>
+            <!-- Aikido badge -->
+            <g transform="translate(18, 48)">
+              <rect width="128" height="24" rx="6" fill="#ECFDF5" stroke="#A7F3D0"/>
+              <path d="M14 6L9 8v4c0 3.2 2 6 5 6.6 3-.6 5-3.4 5-6.6V8l-5-2z" fill="#059669"/>
+              <text x="26" y="16" fill="#047857" font-size="10.8" font-weight="700">Aikido hardened</text>
             </g>
-            <text x="46" y="23" fill="#1E4FD8" font-size="10" font-weight="700">02 · VISION &amp; OCR</text>
-            <text x="46" y="39" fill="#0B1A3C" font-size="13.5" font-weight="700">Google Gemini 3.5</text>
 
-            <rect x="14" y="52" width="108" height="28" rx="6" fill="#F8FAFC" stroke="#E2E8F0"/>
-            <text x="68" y="70" text-anchor="middle" fill="#0F172A" font-size="11" font-weight="600">Slot sort (18)</text>
-
-            <rect x="130" y="52" width="108" height="28" rx="6" fill="#F8FAFC" stroke="#E2E8F0"/>
-            <text x="184" y="70" text-anchor="middle" fill="#0F172A" font-size="11" font-weight="600">OCR + box_2d</text>
-
-            <rect x="14" y="86" width="108" height="28" rx="6" fill="#FFF1F2" stroke="#FECDD3"/>
-            <text x="68" y="104" text-anchor="middle" fill="#BE123C" font-size="11" font-weight="600">Hazards</text>
-
-            <rect x="130" y="86" width="108" height="28" rx="6" fill="#FFFBEB" stroke="#FDE68A"/>
-            <text x="184" y="104" text-anchor="middle" fill="#B45309" font-size="11" font-weight="600">Blur / Glare</text>
+            <text x="18" y="102" fill="#334155" font-size="12">Neutral IDs (P01..Pn)</text>
+            <text x="18" y="126" fill="#334155" font-size="12">Strip names &amp; EXIF</text>
+            <text x="18" y="150" fill="#334155" font-size="12">PIL &amp; ffmpeg guard</text>
+            <text x="18" y="182" fill="#64748B" font-size="11" font-weight="600">Python · FastAPI</text>
           </g>
 
-          <!-- BLIND SPLIT -->
-          <g transform="translate(446, 184)">
-            <rect width="116" height="20" rx="10" fill="#FFFFFF" stroke="#FECDD3" stroke-width="1.2"/>
-            <text x="58" y="13.5" text-anchor="middle" fill="#BE123C" font-size="10" font-weight="700">Blind split</text>
-          </g>
-
-          <!-- NODE 3 -->
-          <g class="pipe-node" data-stage="3" transform="translate(378, 212)">
-            <rect width="252" height="112" rx="12" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1.8"/>
-            <g transform="translate(14, 14)">
-              <rect width="24" height="24" rx="6" fill="#4F46E5"/>
-              <path d="M6 12h2v4H6zm4-4h2v12h-2zm4 2h2v8h-2zm4 2h2v4h-2z" fill="#FFFFFF"/>
+          <!-- COL 3A: GEMINI VISION & OCR -->
+          <g class="pipe-box" data-pstage="2" transform="translate(446, 56)">
+            <rect width="270" height="128" rx="14" fill="#FFFFFF" stroke="#93C5FD" stroke-width="1.8"/>
+            <g transform="translate(16, 16)">
+              <rect width="26" height="26" rx="7" fill="url(#gemG)"/>
+              <path d="M13 4.5 C13.6 9.8 16.2 12.4 21.5 13 C16.2 13.6 13.6 16.2 13 21.5 C12.4 16.2 9.8 13.6 4.5 13 C9.8 12.4 12.4 9.8 13 4.5 Z" fill="#FFFFFF"/>
             </g>
-            <text x="46" y="23" fill="#4F46E5" font-size="10" font-weight="700">03 · AUDIO &amp; VOICE</text>
-            <text x="46" y="39" fill="#0B1A3C" font-size="13.5" font-weight="700">Gemini + Gradium</text>
+            <text x="52" y="29" fill="#0B1A3C" font-size="14" font-weight="700">Google Gemini 3.5</text>
+            <text x="52" y="45" fill="#1E4FD8" font-size="11" font-weight="600">Parallel Photo Vision &amp; OCR</text>
 
-            <text x="16" y="65" fill="#334155" font-size="11.5">• Parallel block transcript read</text>
-            <text x="16" y="85" fill="#334155" font-size="11.5">• Verbatim quotes + segments</text>
-            <text x="16" y="103" fill="#4338CA" font-size="11" font-weight="600">• 5s Gradium voice notes</text>
+            <rect x="16" y="64" width="114" height="44" rx="8" fill="#F8FAFC" stroke="#E2E8F0"/>
+            <text x="28" y="83" fill="#0B1A3C" font-size="11.5" font-weight="700">18-Slot Sorting</text>
+            <text x="28" y="99" fill="#64748B" font-size="10.5">Meter OCR · Quality</text>
+
+            <rect x="140" y="64" width="114" height="44" rx="8" fill="#F8FAFC" stroke="#E2E8F0"/>
+            <text x="152" y="83" fill="#0B1A3C" font-size="11.5" font-weight="700">Hazards + box_2d</text>
+            <text x="152" y="99" fill="#64748B" font-size="10.5">Asbestos · Fuses</text>
           </g>
 
-          <!-- NODE 4 -->
-          <g class="pipe-node" data-stage="4" transform="translate(684, 76)">
-            <rect width="142" height="198" rx="12" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1.8"/>
-            <text x="14" y="24" fill="#059669" font-size="10" font-weight="700">04 · VALIDATE</text>
-            <text x="14" y="42" fill="#0B1A3C" font-size="14" font-weight="700">Proof Gate</text>
-
-            <text x="14" y="76" fill="#334155" font-size="11.5">• Exact quote match</text>
-            <text x="14" y="98" fill="#334155" font-size="11.5">• Schema check</text>
-            <text x="14" y="120" fill="#334155" font-size="11.5">• Drop guesses</text>
-
-            <rect x="14" y="156" width="114" height="26" rx="6" fill="#ECFDF5" stroke="#A7F3D0"/>
-            <text x="71" y="173" text-anchor="middle" fill="#047857" font-size="10.5" font-weight="700">0% hallucination</text>
+          <!-- Clean Blind Split Pill -->
+          <g transform="translate(521, 193)">
+            <rect width="120" height="22" rx="11" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2"/>
+            <text x="60" y="14.5" text-anchor="middle" fill="#64748B" font-size="10.5" font-weight="700">Blind split</text>
           </g>
 
-          <!-- NODE 5 -->
-          <g class="pipe-node" data-stage="5" transform="translate(858, 76)">
-            <rect width="144" height="198" rx="12" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1.8"/>
-            <text x="14" y="24" fill="#059669" font-size="10" font-weight="700">05 · RECONCILE</text>
-            <text x="14" y="42" fill="#0B1A3C" font-size="14" font-weight="700">Decide &amp; €</text>
+          <!-- COL 3B: AUDIO & VOICE -->
+          <g class="pipe-box" data-pstage="3" transform="translate(446, 224)">
+            <rect width="270" height="114" rx="14" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1.8"/>
+            <g transform="translate(16, 16)">
+              <rect width="26" height="26" rx="7" fill="#4F46E5"/>
+              <path d="M7 13h2.2v4H7zm4.2-4.5h2.2v13h-2.2zm4.2 2.5h2.2v8h-2.2zm4.2 2h2.2v4h-2.2z" fill="#FFFFFF"/>
+            </g>
+            <text x="52" y="29" fill="#0B1A3C" font-size="14" font-weight="700">Gemini + Gradium</text>
+            <text x="52" y="45" fill="#4F46E5" font-size="11" font-weight="600">Blind Transcript &amp; Live STT</text>
 
-            <rect x="12" y="56" width="120" height="24" rx="6" fill="#ECFDF5"/>
-            <text x="72" y="72" text-anchor="middle" fill="#047857" font-size="11" font-weight="700">Verified</text>
-
-            <rect x="12" y="86" width="120" height="24" rx="6" fill="#FFF1F2"/>
-            <text x="72" y="102" text-anchor="middle" fill="#BE123C" font-size="11" font-weight="700">Conflict</text>
-
-            <rect x="12" y="116" width="120" height="24" rx="6" fill="#FFFBEB"/>
-            <text x="72" y="132" text-anchor="middle" fill="#B45309" font-size="11" font-weight="700">Review</text>
-
-            <rect x="12" y="146" width="120" height="24" rx="6" fill="#F1F5F9"/>
-            <text x="72" y="162" text-anchor="middle" fill="#475569" font-size="11" font-weight="700">Missing</text>
-
-            <text x="72" y="186" text-anchor="middle" fill="#047857" font-size="10" font-weight="600">+ € risk &amp; branches</text>
+            <text x="18" y="75" fill="#334155" font-size="12">Verbatim quotes + segment #</text>
+            <text x="18" y="96" fill="#4338CA" font-size="12" font-weight="600">5-sec on-site Gradium voice notes</text>
           </g>
 
-          <!-- NODE 6 -->
-          <g class="pipe-node" data-stage="6" transform="translate(1036, 50)">
-            <rect width="190" height="276" rx="12" fill="#FFFFFF" stroke="#1E4FD8" stroke-width="1.8"/>
-            <text x="14" y="24" fill="#1E4FD8" font-size="10" font-weight="700">06 · OUTPUTS</text>
-            <text x="14" y="42" fill="#0B1A3C" font-size="14" font-weight="700">Copilot &amp; Reonic</text>
+          <!-- COL 4: DETERMINISTIC PYTHON -->
+          <g class="pipe-box" data-pstage="4" transform="translate(776, 66)">
+            <rect width="198" height="252" rx="14" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1.8"/>
+            <text x="18" y="34" fill="#0B1A3C" font-size="14.5" font-weight="700">Validate &amp; Decide</text>
+            <text x="18" y="52" fill="#059669" font-size="11" font-weight="600">Pure Python · Pydantic</text>
 
-            <rect x="12" y="58" width="166" height="42" rx="8" fill="#F8FAFC" stroke="#E2E8F0"/>
-            <text x="24" y="83" fill="#0B1A3C" font-size="12" font-weight="700">3D House &amp; € Risk</text>
+            <rect x="16" y="68" width="166" height="58" rx="9" fill="#F8FAFC" stroke="#E2E8F0"/>
+            <text x="28" y="89" fill="#0B1A3C" font-size="12" font-weight="700">Proof Gate</text>
+            <text x="28" y="109" fill="#475569" font-size="11">Exact quote match · 0 guesses</text>
 
-            <rect x="12" y="110" width="166" height="42" rx="8" fill="#F8FAFC" stroke="#E2E8F0"/>
-            <text x="24" y="135" fill="#0B1A3C" font-size="12" font-weight="700">Action Board (SSE)</text>
-
-            <rect x="12" y="162" width="166" height="42" rx="8" fill="#FFFBEB" stroke="#FDE68A"/>
-            <text x="24" y="187" fill="#92400E" font-size="12" font-weight="700">Homeowner QR Link</text>
-
-            <rect x="12" y="214" width="166" height="46" rx="8" fill="#EFF4FF" stroke="#BFDBFE"/>
-            <text x="24" y="241" fill="#1E4FD8" font-size="12" font-weight="700">Reonic Native Export</text>
+            <rect x="16" y="138" width="166" height="98" rx="9" fill="#ECFDF5" stroke="#A7F3D0"/>
+            <text x="28" y="159" fill="#0B1A3C" font-size="12" font-weight="700">Reconcile &amp; € Risk</text>
+            <text x="28" y="181" fill="#047857" font-size="11.2" font-weight="600">Verified · Conflict · Missing</text>
+            <text x="28" y="201" fill="#334155" font-size="11">conditionalAction branches</text>
+            <text x="28" y="220" fill="#334155" font-size="11">Human confirmations locked</text>
           </g>
 
-          <rect id="traceRing" x="14" y="70" width="150" height="212" rx="14" stroke="#1E4FD8" stroke-width="3" fill="none" opacity="0"/>
+          <!-- COL 4B: TAVILY LIVE RULES (on flagged hazards) -->
+          <g class="pipe-box" data-pstage="5" transform="translate(776, 342)">
+            <rect width="198" height="66" rx="12" fill="#FFFFFF" stroke="#99F6E4" stroke-width="1.8"/>
+            <g transform="translate(14, 12)">
+              <rect width="24" height="24" rx="6" fill="#0F766E"/>
+              <circle cx="11" cy="11" r="5" stroke="#FFFFFF" stroke-width="2" fill="none"/>
+              <path d="M14.8 14.8 L18.5 18.5" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>
+            </g>
+            <text x="46" y="25" fill="#0B1A3C" font-size="13" font-weight="700">Tavily · Live Rules</text>
+            <text x="46" y="40" fill="#0F766E" font-size="10.5" font-weight="600">Real-time search · cited</text>
+            <text x="14" y="56" fill="#64748B" font-size="10.3">TRGS 519 · VDE-AR-N 4100 · §14a</text>
+          </g>
+
+          <!-- COL 5: INSTALLER COPILOT -->
+          <g class="pipe-box" data-pstage="6" transform="translate(1036, 56)">
+            <rect width="228" height="274" rx="14" fill="#FFFFFF" stroke="#1E4FD8" stroke-width="1.8"/>
+            <text x="18" y="34" fill="#0B1A3C" font-size="14.5" font-weight="700">Installer Copilot</text>
+            <text x="18" y="52" fill="#1E4FD8" font-size="11" font-weight="600">React · Vite · Live SSE</text>
+
+            <rect x="16" y="68" width="196" height="42" rx="9" fill="#F8FAFC" stroke="#E2E8F0"/>
+            <text x="28" y="93" fill="#0B1A3C" font-size="12.5" font-weight="700">3D House &amp; € Risk</text>
+
+            <rect x="16" y="120" width="196" height="42" rx="9" fill="#F8FAFC" stroke="#E2E8F0"/>
+            <text x="28" y="145" fill="#0B1A3C" font-size="12.5" font-weight="700">Action Board</text>
+
+            <rect x="16" y="172" width="196" height="42" rx="9" fill="#FFFBEB" stroke="#FDE68A"/>
+            <text x="28" y="197" fill="#92400E" font-size="12.5" font-weight="700">Homeowner follow-up form</text>
+
+            <rect x="16" y="224" width="196" height="36" rx="9" fill="#EFF4FF" stroke="#BFDBFE"/>
+            <text x="28" y="246" fill="#1E4FD8" font-size="12.5" font-weight="700">Filled checklist export</text>
+          </g>
+
+          <!-- Focus Ring for Trace Mode -->
+          <rect id="pRing" x="18" y="66" width="162" height="252" rx="16" stroke="#1E4FD8" stroke-width="2.5" fill="none" opacity="0"/>
         </svg>
       </div>
 
-      <div class="pipe-footer">
-        <div class="card inspector">
-          <span class="chip chip-blue" id="tracePill">Live flow</span>
-          <div class="inspector-text" id="traceText">
-            Click any stage or hit <strong>Trace a visit</strong> to step through the pipeline.
-          </div>
+      <div class="pipe-caption">
+        <div class="caption-left">
+          <span class="pill pill-blue" id="pPill">Overview</span>
+          <span id="pDesc">Only step 3 calls an AI model, and Tavily adds live, cited rules. Everything that validates, reconciles, and flags is deterministic Python.</span>
         </div>
-
-        <div class="card inspector" style="justify-content:space-around; text-align:center;">
-          <div>
-            <div style="font-size:17px; font-weight:800; color:var(--navy);">97.9%</div>
-            <div style="font-size:11px; color:var(--subtle);">595/608 evals</div>
-          </div>
-          <div style="width:1px; height:26px; background:var(--border);"></div>
-          <div>
-            <div style="font-size:17px; font-weight:800; color:var(--emerald);">198/198</div>
-            <div style="font-size:11px; color:var(--subtle);">grounded</div>
-          </div>
-          <div style="width:1px; height:26px; background:var(--border);"></div>
-          <div>
-            <div style="font-size:17px; font-weight:800; color:var(--blue);">~6 s</div>
-            <div style="font-size:11px; color:var(--subtle);">live update</div>
-          </div>
-        </div>
+        <a class="btn btn-primary" href="http://localhost:8000" target="_blank" rel="noopener">Open Live Demo →</a>
       </div>
+    </div>
 
-      <div class="card tech-strip">
-        <div class="tech-pill">
-          <svg width="16" height="16" viewBox="0 0 24 24"><defs><linearGradient id="gLogo" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#4285F4"/><stop offset="55%" stop-color="#7C3AED"/><stop offset="100%" stop-color="#06B6D4"/></linearGradient></defs><path d="M12 2 C12.8 8.2 15.8 11.2 22 12 C15.8 12.8 12.8 15.8 12 22 C11.2 15.8 8.2 12.8 2 12 C8.2 11.2 11.2 8.2 12 2 Z" fill="url(#gLogo)"/></svg>
+    <!-- Clean Technology Logo Bar -->
+    <div class="tech-bar">
+      <div class="logos">
+        <div class="logo-item">
+          <svg width="16" height="16" viewBox="0 0 24 24"><defs><linearGradient id="gL" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#4285F4"/><stop offset="55%" stop-color="#7C3AED"/><stop offset="100%" stop-color="#06B6D4"/></linearGradient></defs><path d="M12 2 C12.8 8.2 15.8 11.2 22 12 C15.8 12.8 12.8 15.8 12 22 C11.2 15.8 8.2 12.8 2 12 C8.2 11.2 11.2 8.2 12 2 Z" fill="url(#gL)"/></svg>
           Google Gemini
         </div>
-
-        <div class="tech-pill">
+        <div class="logo-item">
           <svg width="16" height="16" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5" fill="#4F46E5"/><path d="M6 12h2v4H6zm4-5h2v14h-2zm4 3h2v8h-2zm4 2h2v4h-2z" fill="#fff"/></svg>
-          Gradium STT
+          Gradium
         </div>
-
-        <div class="tech-pill">
+        <div class="logo-item">
           <svg width="16" height="16" viewBox="0 0 24 24"><path d="M11.9 2C7.6 2 8 3.9 8 3.9v2.1h4.1v.7H6.2S3 6.3 3 10.7s2.8 4.2 2.8 4.2h1.7v-2s-.1-2.8 2.8-2.8h4.5s2.6 0 2.6-2.5V4.4S17.8 2 11.9 2zm-2 1.4a.9.9 0 1 1 0 1.8.9.9 0 0 1 0-1.8z" fill="#3776AB"/><path d="M12.1 22c4.3 0 3.9-1.9 3.9-1.9v-2.1h-4.1v-.7h5.9s3.2.4 3.2-4-2.8-4.2-2.8-4.2h-1.7v2s.1 2.8-2.8 2.8H9.2s-2.6 0-2.6 2.5v3.2S6.2 22 12.1 22zm2-1.4a.9.9 0 1 1 0-1.8.9.9 0 0 1 0 1.8z" fill="#EAB308"/></svg>
           Python · FastAPI
         </div>
-
-        <div class="tech-pill">
+        <div class="logo-item">
           <svg width="16" height="16" viewBox="0 0 24 24"><path d="M12 2L4 5v6c0 5.25 3.4 10.1 8 11 4.6-.9 8-5.75 8-11V5l-8-3z" fill="#059669"/><path d="M9 12l2 2 4-4" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>
-          Aikido Security
+          Aikido
         </div>
-
-        <div class="tech-pill">
+        <div class="logo-item">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="2.2" fill="#0284C7"/><ellipse cx="12" cy="12" rx="9" ry="3.6" stroke="#0284C7" stroke-width="1.5"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(60 12 12)" stroke="#0284C7" stroke-width="1.5"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(120 12 12)" stroke="#0284C7" stroke-width="1.5"/></svg>
           React · Tailwind
         </div>
-
-        <div class="tech-pill">
-          <svg width="16" height="16" viewBox="0 0 28 28" fill="none"><rect width="28" height="28" rx="7" fill="#1E4FD8"/><path d="M8.5 9.5L13 14L8.5 18.5" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 9.5L19.5 14L15 18.5" stroke="#93C5FD" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          Reonic Schema
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- =========================================================
-       ACT 4 · LIVE DEMO
-       ========================================================= -->
-  <section class="act" id="act-3">
-    <div class="demo-wrap">
-      <span class="chip chip-emerald" style="padding:6px 14px; font-size:12.5px;">
-        <span class="live-dot"></span>
-        localhost:8000
-      </span>
-
-      <h1 class="demo-title">Live Demo</h1>
-
-      <div class="beat-grid">
-        <div class="card beat">
-          <span class="beat-n">01</span>
-          <div class="beat-h">Board &amp; 3D House</div>
-        </div>
-
-        <div class="card beat">
-          <span class="beat-n">02</span>
-          <div class="beat-h">Hazards &amp; 1-Click Lock</div>
-        </div>
-
-        <div class="card beat">
-          <span class="beat-n">03</span>
-          <div class="beat-h">Voice Note &amp; QR Upload</div>
-        </div>
-
-        <div class="card beat">
-          <span class="beat-n">04</span>
-          <div class="beat-h">Custom JSON &amp; Evals</div>
+        <div class="logo-item">
+          <svg width="16" height="16" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5" fill="#0F766E"/><circle cx="11" cy="11" r="4.6" stroke="#fff" stroke-width="2" fill="none"/><path d="M14.5 14.5L18 18" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>
+          Tavily
         </div>
       </div>
 
-      <a class="cta-launch" href="http://localhost:8000" target="_blank" rel="noopener">
-        Open Site Visit Copilot →
-      </a>
-    </div>
-
-    <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--subtle); border-top:1px solid var(--border); padding-top:12px;">
-      <span>Site Visit Copilot · Reonic Track</span>
-      <span>Big Berlin Hack 2026</span>
+      <div class="eval-summary">
+        <span><strong>595 / 608</strong> evals (97.9%)</span>
+        <span>·</span>
+        <span><strong>198 / 198</strong> grounded</span>
+        <span>·</span>
+        <span><strong>75 / 75</strong> photos sorted</span>
+      </div>
     </div>
   </section>
 
@@ -1068,22 +1108,22 @@
 
 <script>
 (() => {
-  const acts = [...document.querySelectorAll('.act')];
-  const tabs = [...document.querySelectorAll('.seg-btn')];
-  let currentAct = 0;
+  // =========================================================
+  // 1. SLIDE NAVIGATION (3 SLIDES ONLY -> THEN LIVE DEMO)
+  // =========================================================
+  const slides = [...document.querySelectorAll('.slide')];
+  const navBtns = [...document.querySelectorAll('.nav-btn')];
+  let current = 0;
 
-  window.goToAct = function(index) {
-    currentAct = Math.max(0, Math.min(acts.length - 1, index));
-    acts.forEach((a, i) => a.classList.toggle('active', i === currentAct));
-    tabs.forEach((t, i) => t.classList.toggle('active', i === currentAct));
-    document.getElementById('btnNext').textContent = currentAct === acts.length - 1 ? 'Restart' : 'Next →';
-  };
+  function go(idx) {
+    current = Math.max(0, Math.min(slides.length - 1, idx));
+    slides.forEach((s, i) => s.classList.toggle('active', i === current));
+    navBtns.forEach((b, i) => b.classList.toggle('active', i === current));
+  }
 
-  tabs.forEach(t => t.addEventListener('click', () => goToAct(Number(t.dataset.act))));
-  document.getElementById('btnPrev').addEventListener('click', () => goToAct(currentAct - 1));
-  document.getElementById('btnNext').addEventListener('click', () => {
-    goToAct(currentAct === acts.length - 1 ? 0 : currentAct + 1);
-  });
+  navBtns.forEach(b => b.addEventListener('click', () => go(Number(b.dataset.slide))));
+  document.getElementById('btnPrev').addEventListener('click', () => go(current - 1));
+  document.getElementById('btnNext').addEventListener('click', () => go(current < slides.length - 1 ? current + 1 : 0));
 
   let paused = false;
   const btnPause = document.getElementById('btnPause');
@@ -1102,127 +1142,675 @@
   window.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
       e.preventDefault();
-      goToAct(currentAct < acts.length - 1 ? currentAct + 1 : 0);
+      go(current < slides.length - 1 ? current + 1 : 0);
     } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
       e.preventDefault();
-      goToAct(currentAct - 1);
-    } else if (e.key.toLowerCase() === 'p') {
-      togglePause();
-    } else if (e.key.toLowerCase() === 'f') {
-      document.getElementById('btnFull').click();
-    } else if (['1','2','3','4'].includes(e.key)) {
-      goToAct(Number(e.key) - 1);
-    }
+      go(current - 1);
+    } else if (e.key.toLowerCase() === 'p') togglePause();
+    else if (e.key.toLowerCase() === 'f') document.getElementById('btnFull').click();
+    else if (['1','2','3'].includes(e.key)) go(Number(e.key) - 1);
   });
 
-  // Act 1: Van animation across 4 homes
-  const hq = { x: 360, y: 210 };
-  const stops = [
-    { x: 142, y: 96,  cost: 350,  badge: 'Hartmann · 2nd visit (+€350)', tone: 'chip-rose' },
-    { x: 578, y: 96,  cost: 3500, badge: 'Becker · Fuse board (+€3,500)', tone: 'chip-amber' },
-    { x: 142, y: 326, cost: 2800, badge: 'Brandt · Asbestos (+€2,800)', tone: 'chip-rose' },
-    { x: 578, y: 326, cost: 400,  badge: 'Fischer · Manual 30 min', tone: 'chip-blue' }
-  ];
-
+  // =========================================================
+  // 2. SLIDE 1 ANIMATION: SMOOTH VAN DISPATCH & COST LEDGER
+  // =========================================================
+  // Honest story of four visits: only Hartmann and Brandt cost an extra trip,
+  // Becker is an install-day surprise, Fischer is office time (not euros).
   const van = document.getElementById('vanSprite');
-  const costEl = document.getElementById('costCounter');
-  const tripEl = document.getElementById('tripCount');
-  const badgeEl = document.getElementById('vanBadge');
-  const rows = [0,1,2,3].map(i => document.getElementById(`row-${i}`));
+  const vanBody = document.getElementById('vanBody');
+  const costBig = document.getElementById('costBig');
+  const timeBig = document.getElementById('timeBig');
+  const tripBadge = document.getElementById('tripBadge');
+  const mapStatus = document.getElementById('mapStatus');
+  const hqRing = document.getElementById('hqRing');
+  const hqLabel = document.getElementById('hqLabel');
+  const callout = document.getElementById('mapCallout');
+  const calloutBox = callout.querySelector('rect');
+  const calloutText = callout.querySelector('text');
+  const prows = [0, 1, 2, 3].map(i => document.getElementById(`prow-${i}`));
+  const homeRects = [0, 1, 2, 3].map(i => document.querySelector(`#home-${i} > rect`));
+  const trails = [0, 1, 2, 3].map(i => document.getElementById(`trail-${i}`));
 
-  let elapsed = 0;
-  let last = performance.now();
-  const legMs = 2900;
+  const HQ = { x: 380, y: 235 };
+  const CARDS = [[150, 96], [610, 96], [150, 364], [610, 364]];
+  const TONE = { rose: '#E11D48', amber: '#D97706', blue: '#1E4FD8' };
+  const CREW = { consultant: '#1E4FD8', install: '#B45309' };
+  const HQ_RING_LEN = 2 * Math.PI * 40;
 
-  function tick(now) {
-    const dt = Math.min(80, now - last);
-    last = now;
-    if (!paused && currentAct === 0) {
-      elapsed += dt;
-      const total = legMs * stops.length;
-      const pos = elapsed % total;
-      const idx = Math.floor(pos / legMs);
-      const t = (pos % legMs) / legMs;
-
-      let p;
-      if (t < 0.44) p = t / 0.44;
-      else if (t < 0.62) p = 1;
-      else p = 1 - (t - 0.62) / 0.38;
-
-      const ease = p < 0.5 ? 2*p*p : 1 - Math.pow(-2*p + 2, 2)/2;
-      const vx = hq.x + (stops[idx].x - hq.x) * ease;
-      const vy = hq.y + (stops[idx].y - hq.y) * ease;
-      van.setAttribute('transform', `translate(${vx.toFixed(1)}, ${vy.toFixed(1)})`);
-
-      let sum = 0;
-      for (let i = 0; i < idx; i++) sum += stops[i].cost;
-      if (t >= 0.40) sum += Math.round(stops[idx].cost * Math.min(1, (t - 0.40) / 0.22));
-
-      costEl.textContent = '€' + sum.toLocaleString('en-US');
-      tripEl.textContent = `Truck rolls: ${Math.max(1, idx * 2 + (t > 0.55 ? 2 : 1))}`;
-      badgeEl.textContent = stops[idx].badge;
-      badgeEl.className = `chip ${stops[idx].tone}`;
-      rows.forEach((r, i) => r.classList.toggle('active', i === idx));
-    }
-    requestAnimationFrame(tick);
+  // The van drives the drawn road, but only the stretch between the HQ ring and the card edge.
+  let roads = null;
+  function measureRoads() {
+    const out = [0, 1, 2, 3].map(i => {
+      const path = document.getElementById(`road-${i}`);
+      const total = path.getTotalLength();
+      const [cx, cy] = CARDS[i];
+      const inCard = pt => Math.abs(pt.x - cx) < 128 && Math.abs(pt.y - cy) < 62;
+      let a = 0, b = total;
+      for (let l = 0; l <= total; l += 2) {
+        const pt = path.getPointAtLength(l);
+        if (Math.hypot(pt.x - HQ.x, pt.y - HQ.y) > 54) { a = l; break; }
+      }
+      for (let l = a; l <= total; l += 2) {
+        if (inCard(path.getPointAtLength(l))) { b = Math.max(a, l - 2); break; }
+      }
+      return { path, a, b };
+    });
+    return out.every(r => r.b > r.a) ? out : null;
   }
-  requestAnimationFrame(tick);
 
-  // Act 3: Crisp 1-line stage trace
-  const stages = [
-    { pill: '00 · Inputs', box: [14, 70, 150, 212], html: 'Unsorted photos, site audio, Gradium voice notes, and any <strong>Reonic JSON</strong>.' },
-    { pill: '01 · Ingest', box: [200, 76, 138, 198], html: '<strong>Python + Aikido</strong>: neutral IDs (<code>P01..Pn</code>), EXIF stripped, 60 MP guard.' },
-    { pill: '02 · Vision & OCR', box: [378, 50, 252, 126], html: '<strong>Gemini 3.5 Flash</strong>: sorts 18 slots, OCRs meters, draws <code>box_2d</code> hazards.' },
-    { pill: '03 · Audio & Voice', box: [378, 212, 252, 112], html: '<strong>Gemini Audio + Gradium</strong> (blind to photos): verbatim quotes &amp; 5s voice notes.' },
-    { pill: '04 · Validate', box: [684, 76, 142, 198], html: '<strong>Pydantic proof gate</strong>: exact quote verification · <strong>0 invented answers</strong>.' },
-    { pill: '05 · Reconcile', box: [858, 76, 144, 198], html: '<strong>Pure Python</strong>: flags conflicts (photo ≠ speech), evaluates branches &amp; € risk.' },
-    { pill: '06 · Outputs', box: [1036, 50, 190, 276], html: '<strong>3D House</strong>, <strong>Action Board</strong>, native <strong>Reonic export</strong>, and <strong>QR follow-up loop</strong>.' }
+  // eur = avoidable cost, trip = extra truck roll, min = minutes of manual typing.
+  const LEGS = [
+    { home: 0, row: 0, tone: 'rose', crew: 'consultant', steps: [
+      { d: 1000, move: [0, 1], status: 'Hartmann · first site visit', pill: 'pill-blue' },
+      { d: 1000, say: 'HAK box never photographed' },
+      { d: 1000, move: [1, 0], status: 'Hartmann · photo missing at the office', pill: 'pill-rose' },
+      { d: 400 },
+      { d: 1000, move: [0, 1], trip: 1, status: 'Hartmann · 2nd visit for one photo', pill: 'pill-rose' },
+      { d: 1000, eur: 350, say: 'Drive back for one photo · +€350' },
+      { d: 900, move: [1, 0] }
+    ]},
+    { home: 1, row: 1, tone: 'amber', crew: 'install', steps: [
+      { d: 1100, move: [0, 1], status: 'Becker · install day', pill: 'pill-amber' },
+      { d: 1800, eur: 3500, say: '1960s screw-in fuses · cabinet swap', status: 'Becker · unplanned cabinet swap', pill: 'pill-amber' },
+      { d: 1000, move: [1, 0] }
+    ]},
+    { home: 2, row: 2, tone: 'rose', crew: 'install', steps: [
+      { d: 1100, move: [0, 1], status: 'Brandt · install day', pill: 'pill-rose' },
+      { d: 1300, say: 'Asbestos roof · work stopped', status: 'Brandt · asbestos found on the roof', pill: 'pill-rose' },
+      { d: 1200, move: [1, 0], trip: 1, eur: 2800, status: 'Brandt · crew sent home, install delayed', pill: 'pill-rose' }
+    ]},
+    { home: 3, row: 3, tone: 'blue', crew: null, steps: [
+      { d: 2800, min: 30, typing: true, say: '25 photos + 30 min talk, typed by hand', status: 'Fischer · checklist typed by hand', pill: 'pill-blue' },
+      { d: 500, typing: true }
+    ]},
+    { home: -1, row: -1, tone: 'blue', crew: null, steps: [
+      { d: 2400, summary: true }
+    ]}
   ];
 
-  const ring = document.getElementById('traceRing');
-  const pill = document.getElementById('tracePill');
-  const text = document.getElementById('traceText');
-  let timer = null;
+  const TIMELINE = [];
+  let CYCLE = 0;
+  LEGS.forEach((leg, li) => leg.steps.forEach(st => { TIMELINE.push({ ...st, leg: li, t0: CYCLE }); CYCLE += st.d; }));
 
-  function selectStage(i) {
-    const s = stages[i];
+  const ease = q => q < 0.5 ? 2 * q * q : 1 - Math.pow(-2 * q + 2, 2) / 2;
+  const fmtEur = n => '€' + Math.round(n).toLocaleString('en-US');
+  let lastSay = null;
+
+  function renderMap(t) {
+    let eur = 0, trips = 0, min = 0, pos = 0, status = '', pill = 'pill-slate';
+    let cur = TIMELINE[0], curU = 0, trailOn = false, lastLeg = -1;
+    for (const st of TIMELINE) {
+      if (st.t0 > t) break;
+      const u = Math.min(1, (t - st.t0) / st.d);
+      if (st.leg !== lastLeg) { trailOn = false; lastLeg = st.leg; }
+      cur = st; curU = u;
+      if (st.eur) eur += st.eur * ease(u);
+      if (st.min) min += st.min * u;
+      if (st.trip) { trips += st.trip; trailOn = true; }
+      if (st.status) { status = st.status; pill = st.pill; }
+      if (st.move) pos = st.move[0] + (st.move[1] - st.move[0]) * ease(u);
+    }
+    const leg = LEGS[cur.leg];
+
+    // Vehicle: blue = consultant, brown = install crew, hidden for office work
+    if (leg.crew && roads && (cur.move || pos > 0)) {
+      const r = roads[leg.home];
+      const pt = r.path.getPointAtLength(r.a + (r.b - r.a) * pos);
+      van.setAttribute('transform', `translate(${pt.x.toFixed(1)}, ${pt.y.toFixed(1)})`);
+      vanBody.setAttribute('fill', CREW[leg.crew]);
+      van.setAttribute('opacity', '1');
+    } else {
+      van.setAttribute('opacity', '0');
+    }
+
+    // Speech bubble above (top row) or below (bottom row) the home card
+    if (cur.say && leg.home >= 0) {
+      const [cx, cy] = CARDS[leg.home];
+      const y = leg.home < 2 ? cy - 42 - 20 : cy + 42 + 20;
+      if (lastSay !== cur.say) {
+        calloutText.textContent = cur.say;
+        const w = calloutText.getComputedTextLength() + 24;
+        calloutBox.setAttribute('x', (-w / 2).toFixed(1));
+        calloutBox.setAttribute('width', w.toFixed(1));
+        lastSay = cur.say;
+      }
+      calloutBox.setAttribute('stroke', TONE[leg.tone]);
+      calloutText.setAttribute('fill', TONE[leg.tone]);
+      callout.setAttribute('transform', `translate(${cx}, ${y})`);
+      callout.setAttribute('opacity', Math.min(1, curU * 5).toFixed(2));
+    } else {
+      callout.setAttribute('opacity', '0');
+    }
+
+    // Office typing: ring around HQ fills while 76 items are typed in
+    if (cur.typing) {
+      hqRing.setAttribute('opacity', '1');
+      hqRing.setAttribute('stroke-dashoffset', (HQ_RING_LEN * (1 - min / 30)).toFixed(1));
+      hqLabel.textContent = `Typing ${Math.round(76 * min / 30)}/76`;
+    } else {
+      hqRing.setAttribute('opacity', '0');
+      hqLabel.textContent = 'Installer HQ';
+    }
+
+    homeRects.forEach((rc, i) => {
+      const on = i === leg.home;
+      rc.setAttribute('stroke', on ? TONE[leg.tone] : '#E2E8F0');
+      rc.setAttribute('stroke-width', on ? '2' : '1.5');
+    });
+    trails.forEach((tr, i) => tr.setAttribute('opacity', trailOn && i === leg.home ? '0.65' : '0'));
+    prows.forEach((rw, i) => rw.classList.toggle('active', i === leg.row || leg.row === -1));
+
+    if (cur.summary) {
+      status = `${fmtEur(eur)} + ${trips} extra trips + ${Math.round(min)} min, all avoidable`;
+      pill = 'pill-slate';
+    }
+    costBig.textContent = fmtEur(eur);
+    timeBig.textContent = `+ ${Math.round(min)} min typing the checklist`;
+    tripBadge.textContent = `Extra trips: ${trips}`;
+    mapStatus.textContent = status;
+    mapStatus.className = `pill ${pill}`;
+  }
+
+  let tMap = 0;
+  let lastNow = performance.now();
+  function tickMap(now) {
+    requestAnimationFrame(tickMap);            // schedule first: one bad frame can never kill the loop
+    const dt = Math.max(0, Math.min(80, now - lastNow));  // first rAF stamp can predate performance.now()
+    lastNow = now;
+    if (paused || current !== 0) return;
+    if (!roads) roads = measureRoads();
+    tMap = (tMap + dt) % CYCLE;
+    renderMap(tMap);
+  }
+  roads = measureRoads();
+  renderMap(0);
+  requestAnimationFrame(tickMap);
+
+  // =========================================================
+  // 3. SLIDE 2: AGENT FLEET VERIFYING MANY VISITS IN PARALLEL
+  //    Fixed-step, seeded simulation -> plays the same every run,
+  //    freezes on Pause, only advances while slide 2 is on screen.
+  // =========================================================
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs = {}, parent = null) {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+  // Same iso projection as web/src/House.tsx (unit = 1, scaled per card)
+  const CX = Math.cos(Math.PI / 6);
+  const iso = (x, y, z) => [(x - y) * CX, (x + y) * 0.5 - z];
+  const pts = (...arr) => arr.map(q => iso(...q).map(n => n.toFixed(2)).join(',')).join(' ');
+  const HW = 8.4, HD = 6.0, HH = 4.0, HR = 2.15, HSLOPE = HR / (HD / 2), HO = 0.28, HE = 0.35;
+  const INK = '#0B1A3C';
+  const NS = { 'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round' };
+
+  const ITEMS = [
+    { key: 'roof',  label: 'Roof & PV',     agent: 'vision' },
+    { key: 'meter', label: 'Meter cabinet', agent: 'ocr' },
+    { key: 'fuse',  label: 'Main fuse',     agent: 'audio' },
+    { key: 'hak',   label: 'HAK box',       agent: 'vision' }
+  ];
+  const TYPES = {
+    vision: { color: '#1E4FD8', code: 'V',  name: 'Vision',     model: 'Gemini Vision',  verb: 'Vision…' },
+    ocr:    { color: '#0891B2', code: 'O',  name: 'OCR',        model: 'Gemini OCR',     verb: 'OCR…' },
+    audio:  { color: '#4F46E5', code: 'A',  name: 'Audio',      model: 'Gradium STT',    verb: 'Listening…' },
+    gate:   { color: '#059669', code: 'Py', name: 'Proof gate', model: 'Python · no AI', verb: 'Proof gate…' }
+  };
+  const OUTCOME = {
+    roof:  { ok: ['Verified', 0], conflict: ['Asbestos · €2.8k', 2800] },
+    meter: { ok: ['Modern', 0],   conflict: ['Old fuses · €3.5k', 3500] },
+    hak:   { ok: ['Photo OK', 0] }
+  };
+  // Scripted day: first four homes answer slide 1 (Hartmann, Becker, Brandt, Fischer)
+  const DAY = [
+    { name: 'Hartmann', area: 'Pankow',        roof: 'ok',       meter: 'ok',       fuse: '3×35 A', hak: 'qr' },
+    { name: 'Becker',   area: 'Spandau',       roof: 'ok',       meter: 'conflict', fuse: '3×50 A', hak: 'ok' },
+    { name: 'Brandt',   area: 'Köpenick',      roof: 'conflict', meter: 'ok',       fuse: '3×35 A', hak: 'ok' },
+    { name: 'Fischer',  area: 'Steglitz',      roof: 'ok',       meter: 'ok',       fuse: '3×63 A', hak: 'ok' },
+    { name: 'Wagner',   area: 'Potsdam',       roof: 'ok',       meter: 'ok',       fuse: '3×50 A', hak: 'qr' },
+    { name: 'Schulz',   area: 'Mitte',         roof: 'ok',       meter: 'ok',       fuse: '3×35 A', hak: 'ok' },
+    { name: 'Hoffmann', area: 'Lichtenberg',   roof: 'ok',       meter: 'conflict', fuse: '3×35 A', hak: 'ok' },
+    { name: 'Koch',     area: 'Zehlendorf',    roof: 'ok',       meter: 'ok',       fuse: '3×63 A', hak: 'ok' },
+    { name: 'Richter',  area: 'Reinickendorf', roof: 'ok',       meter: 'ok',       fuse: '3×50 A', hak: 'qr' },
+    { name: 'Klein',    area: 'Treptow',       roof: 'ok',       meter: 'ok',       fuse: '3×35 A', hak: 'ok' },
+    { name: 'Wolf',     area: 'Neukölln',      roof: 'conflict', meter: 'ok',       fuse: '3×50 A', hak: 'ok' },
+    { name: 'Neumann',  area: 'Wedding',       roof: 'ok',       meter: 'ok',       fuse: '3×35 A', hak: 'ok' }
+  ];
+  const AGENT_DEFS = ['vision', 'vision', 'vision', 'vision', 'ocr', 'ocr', 'audio', 'audio', 'gate', 'gate', 'gate', 'gate'];
+
+  // ---- Layout (fixed viewBox 952 × 656, so resize/fullscreen need no handling)
+  const CARD_W = 296, CARD_H = 272, GAP = 16;
+  const ROW_Y0 = 98, ROW_H = 38;
+  const SLOTS = 6;
+  const cardXY = (i) => [GAP + (i % 3) * (CARD_W + GAP), GAP + Math.floor(i / 3) * (CARD_H + GAP)];
+  const tickXY = (slot, item) => { const [x, y] = cardXY(slot); return [x + 30, y + ROW_Y0 + item * ROW_H + ROW_H / 2]; };
+  const dockXY = (k) => [176 + k * 64, 616];
+
+  const cardsRoot = document.getElementById('fleetCards');
+  const dockRoot = document.getElementById('fleetDock');
+  const agentsRoot = document.getElementById('fleetAgents');
+  const dayRoot = document.getElementById('fleetDayDone');
+
+  function buildHouse(parent) {
+    const g = el('g', { transform: 'translate(50 44) scale(5.3)' }, parent);
+    el('polygon', { points: pts([-1, -0.8, 0], [HW + 1, -0.8, 0], [HW + 1, HD + 0.7, 0], [-1, HD + 0.7, 0]), fill: '#F1F5F9' }, g);
+    el('polygon', { points: pts([0, HD, 0], [HW, HD, 0], [HW, HD, HH], [0, HD, HH]), fill: '#FFFFFF', stroke: INK, 'stroke-width': 1.1, ...NS }, g);
+    el('polygon', { points: pts([HW, 0, 0], [HW, HD, 0], [HW, HD, HH], [HW, HD / 2, HH + HR], [HW, 0, HH]), fill: '#F8FAFC', stroke: INK, 'stroke-width': 1.1, ...NS }, g);
+    [[3.6, 4.7, 2.35, 3.35], [6.0, 7.1, 2.35, 3.35]].forEach(([x0, x1, z0, z1]) =>
+      el('polygon', { points: pts([x0, HD, z0], [x1, HD, z0], [x1, HD, z1], [x0, HD, z1]), fill: '#EFF4FF', stroke: '#94A3B8', 'stroke-width': 0.8, ...NS }, g));
+    el('polygon', { points: pts([6.2, HD, 0], [7.1, HD, 0], [7.1, HD, 1.9], [6.2, HD, 1.9]), fill: '#E2E8F0', stroke: '#64748B', 'stroke-width': 0.8, ...NS }, g);
+    const meter = el('polygon', { points: pts([0.75, HD, 0.3], [2.75, HD, 0.3], [2.75, HD, 2.0], [0.75, HD, 2.0]), 'stroke-width': 1.1, ...NS }, g);
+    const hak = el('polygon', { points: pts([HW, 3.9, 0.4], [HW, 5.3, 0.4], [HW, 5.3, 1.8], [HW, 3.9, 1.8]), 'stroke-width': 1.1, ...NS }, g);
+    const roof = el('polygon', { points: pts([-HO, HD + HE, HH - HSLOPE * HE], [HW + HO, HD + HE, HH - HSLOPE * HE], [HW + HO, HD / 2, HH + HR], [-HO, HD / 2, HH + HR]), stroke: INK, 'stroke-width': 1.2, ...NS }, g);
+    el('polygon', { points: pts([-HO, HD / 2, HH + HR], [HW + HO, HD / 2, HH + HR], [HW + HO, -HE, HH - HSLOPE * HE], [-HO, -HE, HH - HSLOPE * HE]), fill: '#E2E8F0', stroke: INK, 'stroke-width': 1, opacity: 0.65, ...NS }, g);
+    const panels = el('g', { style: 'transition: opacity 0.5s ease' }, g);
+    const roofZ = (y) => HH + HR - HSLOPE * (y - HD / 2) + 0.06;
+    for (let row = 0; row < 2; row++) for (let col = 0; col < 4; col++) {
+      const x0 = 0.75 + col * 1.75, x1 = x0 + 1.52, y0 = HD / 2 + 0.35 + row * 1.25, y1 = y0 + 1.05;
+      el('polygon', { points: pts([x0, y0, roofZ(y0)], [x1, y0, roofZ(y0)], [x1, y1, roofZ(y1)], [x0, y1, roofZ(y1)]), fill: '#1E4FD8', stroke: '#93C5FD', 'stroke-width': 0.6, ...NS }, panels);
+    }
+    return { roof, meter, hak, panels };
+  }
+
+  function buildCard(i) {
+    const [x, y] = cardXY(i);
+    const g = el('g', { transform: `translate(${x} ${y})` }, cardsRoot);
+    const bg = el('rect', { width: CARD_W, height: CARD_H, rx: 14, fill: '#FFFFFF', stroke: '#E2E8F0', 'stroke-width': 1.5 }, g);
+    const house = buildHouse(g);
+    const name = el('text', { x: 112, y: 36, fill: INK, 'font-size': 17, 'font-weight': 800 }, g);
+    const area = el('text', { x: 112, y: 55, fill: '#64748B', 'font-size': 12.5 }, g);
+    const pillBg = el('rect', { x: 112, y: 65, height: 22, rx: 11 }, g);
+    const pillTx = el('text', { x: 122, y: 80, 'font-size': 11.5, 'font-weight': 700 }, g);
+    const rows = ITEMS.map((it, r) => {
+      const ry = ROW_Y0 + r * ROW_H, mid = ry + ROW_H / 2;
+      el('line', { x1: 14, y1: ry, x2: CARD_W - 14, y2: ry, stroke: '#F1F5F9', 'stroke-width': 1.2 }, g);
+      const tick = el('circle', { cx: 30, cy: mid, r: 10, 'stroke-width': 1.5 }, g);
+      const glyph = el('text', { x: 30, y: mid + 4.2, 'text-anchor': 'middle', 'font-size': 11.5, 'font-weight': 800 }, g);
+      const label = el('text', { x: 50, y: mid + 5, fill: INK, 'font-size': 14, 'font-weight': 600 }, g);
+      label.textContent = it.label;
+      const val = el('text', { x: CARD_W - 16, y: mid + 5, 'text-anchor': 'end', 'font-size': 13, 'font-weight': 700 }, g);
+      return { tick, glyph, val };
+    });
+    el('rect', { x: 14, y: 252, width: CARD_W - 28, height: 5, rx: 2.5, fill: '#F1F5F9' }, g);
+    const bar = el('rect', { x: 14, y: 252, width: 0, height: 5, rx: 2.5, fill: '#1E4FD8' }, g);
+    return { g, bg, house, name, area, pillBg, pillTx, rows, bar };
+  }
+  const cards = Array.from({ length: SLOTS }, (_, i) => buildCard(i));
+
+  // Agent pool dock
+  el('rect', { x: GAP, y: 592, width: 952 - GAP * 2, height: 48, rx: 12, fill: '#FFFFFF', stroke: '#E2E8F0', 'stroke-width': 1.5 }, dockRoot);
+  const dockLabel = el('text', { x: 34, y: 621, fill: '#64748B', 'font-size': 12.5, 'font-weight': 700 }, dockRoot);
+  dockLabel.textContent = 'Agent pool';
+  AGENT_DEFS.forEach((_, k) => {
+    const [dx, dy] = dockXY(k);
+    el('circle', { cx: dx, cy: dy, r: 3, fill: '#E2E8F0' }, dockRoot);
+  });
+
+  // Agent sprites
+  const agents = AGENT_DEFS.map((type, k) => {
+    const T = TYPES[type];
+    const g = el('g', {}, agentsRoot);
+    const ring = el('circle', { r: 15, fill: 'none', stroke: T.color, 'stroke-width': 2, opacity: 0 }, g);
+    if (type === 'gate') el('rect', { x: -13, y: -13, width: 26, height: 26, rx: 7, fill: T.color, stroke: '#FFFFFF', 'stroke-width': 2 }, g);
+    else el('circle', { r: 13, fill: T.color, stroke: '#FFFFFF', 'stroke-width': 2 }, g);
+    const tx = el('text', { y: 4, 'text-anchor': 'middle', fill: '#FFFFFF', 'font-size': type === 'gate' ? 10 : 11.5, 'font-weight': 800 }, g);
+    tx.textContent = T.code;
+    const nth = AGENT_DEFS.slice(0, k + 1).filter(t => t === type).length;
+    return { k, type, g, ring, label: `${T.name} ${nth}` };
+  });
+
+  // Day-complete overlay
+  el('rect', { x: 0, y: 0, width: 952, height: 584, fill: '#F8FAFC', opacity: 0.82 }, dayRoot);
+  el('rect', { x: 256, y: 228, width: 440, height: 116, rx: 16, fill: '#FFFFFF', stroke: '#A7F3D0', 'stroke-width': 2 }, dayRoot);
+  const dayT1 = el('text', { x: 476, y: 276, 'text-anchor': 'middle', fill: INK, 'font-size': 24, 'font-weight': 800 }, dayRoot);
+  dayT1.textContent = 'Day verified · 12 / 12 visits';
+  const dayT2 = el('text', { x: 476, y: 308, 'text-anchor': 'middle', fill: '#047857', 'font-size': 14, 'font-weight': 600 }, dayRoot);
+
+  // Team summary (right panel): one calm row per agent type
+  const TEAM_META = {
+    vision: 'Roof, PV & HAK photos',
+    ocr:    'Meter cabinet & fuse type',
+    audio:  'Main fuse from voice notes',
+    gate:   'Checks every answer · no AI'
+  };
+  const teamList = document.getElementById('teamList');
+  const team = Object.keys(TYPES).map(type => {
+    const T = TYPES[type];
+    const n = AGENT_DEFS.filter(t => t === type).length;
+    const row = document.createElement('div');
+    row.className = 'team-row';
+    row.innerHTML = `<span class="agent-ico${type === 'gate' ? ' gate' : ''}" style="background:${T.color}">${T.code}</span>` +
+      `<div style="min-width:0"><div class="team-name">${type === 'gate' ? 'Python proof gate' : T.model} <span style="color:#94A3B8;font-weight:500">×${n}</span></div>` +
+      `<div class="team-meta">${TEAM_META[type]}</div></div>` +
+      `<div class="team-right"><div class="team-dots">${'<i></i>'.repeat(n)}</div><span class="team-state"></span></div>`;
+    teamList.appendChild(row);
+    return { type, color: T.color, dots: [...row.querySelectorAll('.team-dots i')], state: row.querySelector('.team-state'), last: -1 };
+  });
+
+  const riskBig = document.getElementById('riskBig');
+  const busyPill = document.getElementById('busyPill');
+  const stVisits = document.getElementById('stVisits');
+  const stItems = document.getElementById('stItems');
+  const stFlags = document.getElementById('stFlags');
+  const fleetBanner = document.getElementById('fleetBanner');
+
+  // ---- Simulation state
+  const STEP = 50;
+  let sim, rnd;
+  function mulberry32(a) {
+    return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  }
+  function freshVisit(dayIdx) {
+    return {
+      day: dayIdx, doneAt: null, swapAt: null, dirty: true,
+      items: ITEMS.map(() => ({ state: 'pending', value: 'Queued', qr: false, uploadAt: null, claimed: false }))
+    };
+  }
+  function resetSim() {
+    rnd = mulberry32(20261129);
+    sim = {
+      t: 0, next: SLOTS, risk: 0, items: 0, flags: 0, ready: 0, dayDoneAt: null,
+      slots: Array.from({ length: SLOTS }, (_, i) => freshVisit(i)),
+      agents: agents.map(a => {
+        const [x, y] = dockXY(a.k);
+        return { from: [x, y], to: [x, y], moveStart: 0, moveDur: 1, task: null, workEnd: 0, availableAt: 300 + a.k * 140, atDock: true, idleSince: 0 };
+      })
+    };
+    setBanner('Agents dispatched to 6 visits', 'pill-blue');
+    dayRoot.setAttribute('opacity', '0');
+  }
+  function setBanner(text, tone) { fleetBanner.textContent = text; fleetBanner.className = `pill ${tone}`; }
+
+  function moveAgent(ag, to, t) {
+    const [fx, fy] = agentPos(ag, t);
+    ag.from = [fx, fy]; ag.to = to; ag.moveStart = t;
+    ag.moveDur = Math.max(420, Math.min(1000, 380 + Math.hypot(to[0] - fx, to[1] - fy) * 0.85));
+  }
+  function agentPos(ag, t) {
+    const u = Math.max(0, Math.min(1, (t - ag.moveStart) / ag.moveDur));
+    const e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    return [ag.from[0] + (ag.to[0] - ag.from[0]) * e, ag.from[1] + (ag.to[1] - ag.from[1]) * e];
+  }
+
+  function finalize(slot, s, i, t) {
+    const v = DAY[slot.day], it = slot.items[i], key = ITEMS[i].key, name = v.name;
+    if (it.qr) { it.state = 'ok'; it.value = 'Via form'; setBanner(`${name} · homeowner form photo verified`, 'pill-green'); }
+    else if (key === 'fuse') { it.state = 'ok'; it.value = v.fuse; }
+    else if (key === 'hak' && v.hak === 'qr') {
+      it.state = 'missing'; it.value = 'Link sent'; it.qr = true; it.uploadAt = t + 3200;
+      setBanner(`${name} · HAK photo missing → form link sent`, 'pill-amber');
+      return;
+    } else {
+      const res = v[key] === 'conflict' ? 'conflict' : 'ok';
+      const [label, cost] = OUTCOME[key][res];
+      it.state = res; it.value = label;
+      if (res === 'conflict') {
+        sim.flags++; sim.risk += cost;
+        setBanner(`${name} · ${key === 'roof' ? 'asbestos roof' : '1960s screw fuses'} caught · €${cost.toLocaleString('en-US')}`, 'pill-rose');
+      }
+    }
+    sim.items++;
+  }
+
+  function step(t) {
+    const S = sim;
+    // Homeowner uploads via form link -> back through the proof gate
+    S.slots.forEach(slot => slot.items.forEach(it => {
+      if (it.state === 'missing' && it.uploadAt !== null && t >= it.uploadAt) {
+        it.state = 'gate'; it.value = 'Form photo in'; it.uploadAt = null; slot.dirty = true;
+      }
+    }));
+
+    // Agents finishing work
+    S.agents.forEach((ag, k) => {
+      if (!ag.task || t < ag.workEnd) return;
+      const slot = S.slots[ag.task.slot], it = slot.items[ag.task.item];
+      if (agents[k].type === 'gate') finalize(slot, ag.task.slot, ag.task.item, t);
+      else { it.state = 'gate'; it.value = 'Proof gate'; }
+      it.claimed = false; slot.dirty = true;
+      ag.task = null; ag.idleSince = t;
+    });
+
+    // Visits completing / swapping in the next home
+    S.slots.forEach((slot, si) => {
+      if (slot.doneAt === null && slot.items.every(it => it.state === 'ok' || it.state === 'conflict')) {
+        slot.doneAt = t; S.ready++; slot.dirty = true;
+        const flags = slot.items.filter(it => it.state === 'conflict').length;
+        if (!flags) setBanner(`${DAY[slot.day].name} · ready for planner, no 2nd visit`, 'pill-green');
+      }
+      if (slot.doneAt !== null && slot.swapAt === null && S.next < DAY.length && t >= slot.doneAt + 2200) slot.swapAt = t;
+      if (slot.doneAt !== null && slot.swapAt !== null && t >= slot.swapAt + 350) {
+        const nv = freshVisit(S.next++);
+        nv.swapAt = slot.swapAt;
+        S.slots[si] = nv;
+      }
+      const cur = S.slots[si];
+      if (cur.doneAt === null && cur.swapAt !== null && t >= cur.swapAt + 700) cur.swapAt = null;
+    });
+
+    // Day complete -> pause on the payoff, then replay
+    if (S.dayDoneAt === null && S.next >= DAY.length && S.slots.every(s => s.doneAt !== null)) {
+      S.dayDoneAt = t;
+      dayT2.textContent = `${S.flags} conflicts caught · €${S.risk.toLocaleString('en-US')} risk · 0 second visits`;
+    }
+    if (S.dayDoneAt !== null && t >= S.dayDoneAt + 5200) { resetSim(); return; }
+
+    // Idle agents pick the next claimable item (deterministic)
+    S.agents.forEach((ag, k) => {
+      if (ag.task || t < ag.availableAt) return;
+      const type = agents[k].type;
+      let best = null, bestScore = Infinity;
+      S.slots.forEach((slot, si) => {
+        if (slot.doneAt !== null || slot.swapAt !== null) return;
+        const load = S.agents.filter(a => a.task && a.task.slot === si).length;
+        slot.items.forEach((it, ii) => {
+          if (it.claimed) return;
+          const ok = type === 'gate' ? it.state === 'gate' : (it.state === 'pending' && ITEMS[ii].agent === type);
+          if (!ok) return;
+          const score = load * 10 + ((si - k + SLOTS * 4) % SLOTS) + ii * 0.1;
+          if (score < bestScore) { bestScore = score; best = [si, ii]; }
+        });
+      });
+      if (best) {
+        const [si, ii] = best;
+        const it = S.slots[si].items[ii];
+        it.claimed = true;
+        if (type !== 'gate') { it.state = 'perceive'; it.value = TYPES[type].verb; }
+        else it.value = 'Checking…';
+        S.slots[si].dirty = true;
+        moveAgent(ag, tickXY(si, ii), t);
+        const work = type === 'gate' ? 380 + rnd() * 300 : 1100 + rnd() * 1000;
+        ag.workEnd = t + ag.moveDur + work;
+        ag.task = { slot: si, item: ii };
+        ag.atDock = false;
+      } else if (!ag.atDock && t - ag.idleSince > 600) {
+        moveAgent(ag, dockXY(k), t);
+        ag.atDock = true;
+      }
+    });
+    S.t = t;
+  }
+
+  // ---- Rendering
+  const TICK = {
+    pending:  { fill: '#FFFFFF', stroke: '#CBD5E1', dash: '',    g: '',  gc: '#94A3B8', vc: '#94A3B8' },
+    perceive: { fill: '#EFF4FF', stroke: '#1E4FD8', dash: '',    g: '',  gc: '#1E4FD8', vc: '#1E4FD8' },
+    gate:     { fill: '#ECFDF5', stroke: '#059669', dash: '3 2', g: '…', gc: '#059669', vc: '#059669' },
+    ok:       { fill: '#059669', stroke: '#059669', dash: '',    g: '✓', gc: '#FFFFFF', vc: '#047857' },
+    conflict: { fill: '#E11D48', stroke: '#E11D48', dash: '',    g: '!', gc: '#FFFFFF', vc: '#BE123C' },
+    missing:  { fill: '#FFFBEB', stroke: '#D97706', dash: '3 2', g: '–', gc: '#D97706', vc: '#B45309' }
+  };
+  const ZONE = {
+    pending:  ['#F8FAFC', '#94A3B8'], perceive: ['#EFF4FF', '#1E4FD8'], gate: ['#EFF4FF', '#059669'],
+    ok: ['#ECFDF5', '#059669'], conflict: ['#FFE4E6', '#E11D48'], missing: ['#FFFBEB', '#D97706']
+  };
+
+  function renderCard(c, slot) {
+    const v = DAY[slot.day];
+    c.name.textContent = v.name;
+    c.area.textContent = v.area;
+    const items = slot.items;
+    const done = items.filter(it => it.state === 'ok' || it.state === 'conflict').length;
+    const flags = items.filter(it => it.state === 'conflict').length;
+    let pill, tone;
+    if (slot.doneAt !== null) { pill = flags ? `Ready · ${flags} flag sent` : 'Ready for planner'; tone = flags ? 'rose' : 'green'; }
+    else if (items.some(it => it.state === 'missing')) { pill = 'Homeowner form pending'; tone = 'amber'; }
+    else if (items.every(it => it.state === 'pending' && !it.claimed)) { pill = 'Queued'; tone = 'slate'; }
+    else { pill = 'Agents working'; tone = 'blue'; }
+    const PT = { green: ['#ECFDF5', '#047857'], rose: ['#FFF1F2', '#BE123C'], amber: ['#FFFBEB', '#B45309'], blue: ['#EFF4FF', '#1E4FD8'], slate: ['#F1F5F9', '#475569'] }[tone];
+    c.pillTx.textContent = pill;
+    c.pillTx.setAttribute('fill', PT[1]);
+    c.pillBg.setAttribute('fill', PT[0]);
+    let w = pill.length * 6.6 + 20;
+    try { w = c.pillTx.getComputedTextLength() + 20 || w; } catch (e) {}
+    c.pillBg.setAttribute('width', w.toFixed(1));
+    c.bg.setAttribute('stroke', slot.doneAt !== null ? (flags ? '#FECDD3' : '#A7F3D0') : '#E2E8F0');
+
+    items.forEach((it, i) => {
+      const st = TICK[it.state], r = c.rows[i];
+      r.tick.setAttribute('fill', st.fill); r.tick.setAttribute('stroke', st.stroke);
+      if (st.dash) r.tick.setAttribute('stroke-dasharray', st.dash); else r.tick.removeAttribute('stroke-dasharray');
+      r.glyph.textContent = st.g; r.glyph.setAttribute('fill', st.gc);
+      r.val.textContent = it.value; r.val.setAttribute('fill', st.vc);
+    });
+    c.bar.setAttribute('width', ((CARD_W - 28) * done / ITEMS.length).toFixed(1));
+    c.bar.setAttribute('fill', slot.doneAt !== null ? (flags ? '#E11D48' : '#059669') : '#1E4FD8');
+
+    // Mini house zones mirror the checklist
+    const zone = (node, state, hatch) => {
+      const [f, s] = ZONE[state];
+      node.setAttribute('fill', hatch && state === 'pending' ? 'url(#fleetHatch)' : f);
+      node.setAttribute('stroke', s);
+    };
+    zone(c.house.roof, items[0].state === 'pending' ? 'pending' : items[0].state);
+    if (items[0].state === 'pending') c.house.roof.setAttribute('fill', '#F1F5F9');
+    zone(c.house.meter, items[1].state);
+    zone(c.house.hak, items[3].state, true);
+    c.house.panels.setAttribute('opacity', items[0].state === 'ok' ? '1' : '0');
+  }
+
+  function render() {
+    const S = sim, t = S.t;
+    S.slots.forEach((slot, i) => {
+      const c = cards[i];
+      if (slot.dirty) { renderCard(c, slot); slot.dirty = false; }
+      let op = 1;
+      if (slot.swapAt !== null) {
+        const d = t - slot.swapAt;
+        op = slot.doneAt !== null ? Math.max(0, 1 - d / 350) : Math.min(1, Math.max(0, (d - 350) / 350));
+      }
+      c.g.setAttribute('opacity', op.toFixed(2));
+    });
+
+    let busy = 0;
+    const busyBy = { vision: 0, ocr: 0, audio: 0, gate: 0 };
+    S.agents.forEach((ag, k) => {
+      const a = agents[k];
+      const [x, y] = agentPos(ag, t);
+      a.g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+      const arrived = t >= ag.moveStart + ag.moveDur;
+      const working = ag.task && arrived;
+      if (working) {
+        const f = (t % 900) / 900;
+        a.ring.setAttribute('r', (15 + 7 * f).toFixed(1));
+        a.ring.setAttribute('opacity', (0.6 * (1 - f)).toFixed(2));
+      } else a.ring.setAttribute('opacity', '0');
+      a.g.setAttribute('opacity', ag.task || !ag.atDock || !arrived ? '1' : '0.6');
+
+      if (ag.task) { busy++; busyBy[a.type]++; }
+    });
+
+    team.forEach(tm => {
+      const n = busyBy[tm.type];
+      if (n === tm.last) return;
+      tm.last = n;
+      tm.dots.forEach((d, i) => { d.style.background = i < n ? tm.color : ''; });
+      tm.state.textContent = n ? `${n} working` : 'idle';
+      tm.state.style.color = n ? tm.color : '';
+    });
+    riskBig.textContent = '€' + S.risk.toLocaleString('en-US');
+    busyPill.textContent = `${busy} / ${agents.length} busy`;
+    stVisits.textContent = `${S.ready} / ${DAY.length}`;
+    stItems.textContent = S.items;
+    stFlags.textContent = S.flags;
+    dayRoot.setAttribute('opacity', S.dayDoneAt !== null ? Math.min(1, (t - S.dayDoneAt) / 400).toFixed(2) : '0');
+  }
+
+  resetSim();
+  render();
+  let fleetAcc = 0, fleetLast = performance.now();
+  function tickFleet(now) {
+    requestAnimationFrame(tickFleet);
+    const dt = Math.max(0, Math.min(80, now - fleetLast));
+    fleetLast = now;
+    if (!paused && current === 1) {
+      fleetAcc += dt;
+      while (fleetAcc >= STEP) { step(sim.t + STEP); fleetAcc -= STEP; }
+      render();
+    }
+  }
+  requestAnimationFrame(tickFleet);
+  document.getElementById('fleetReplay').addEventListener('click', () => { resetSim(); render(); });
+
+  // =========================================================
+  // 4. SLIDE 3: BIG PICTURE PIPELINE INTERACTION
+  // =========================================================
+  const pStages = [
+    { pill: '1 · Capture', box: [18, 66, 162, 252], html: 'Unsorted smartphone photos, 30-min visit audio, quick voice notes, and the installer’s <strong>site-visit checklist</strong> (76 items).' },
+    { pill: '2 · Ingest', box: [224, 90, 164, 204], html: '<strong>Python + Aikido</strong>: assigns neutral IDs (<code>P01..Pn</code>), strips filenames &amp; EXIF, guards uploads &amp; <code>ffmpeg</code>.' },
+    { pill: '3A · Vision & OCR', box: [446, 56, 270, 128], html: '<strong>Google Gemini 3.5 Flash</strong> (parallel per photo): sorts into 18 slots, OCRs meters, checks blur, draws <code>box_2d</code> hazards.' },
+    { pill: '3B · Audio & Voice', box: [446, 224, 270, 114], html: '<strong>Gemini Audio + Gradium</strong> (blind to photos): verbatim quotes per checklist block + 5-sec live voice notes.' },
+    { pill: '4 · Python Engine', box: [776, 66, 198, 252], html: '<strong>Deterministic Python</strong>: verifies every quote verbatim, flags photo-vs-speech conflicts, computes € risk &amp; conditional branches.' },
+    { pill: '4B · Live Rules', box: [776, 342, 198, 66], html: '<strong>Tavily</strong> real-time search on each flagged hazard: current German rules (TRGS 519 asbestos, VDE-AR-N 4100 meter cabinets, §14a EnWG) with cited sources, cached 24 h.' },
+    { pill: '5 · Installer Copilot', box: [1036, 56, 228, 274], html: '<strong>React 3D House &amp; Action Board</strong> with Tavily rule guidance, <strong>auto-filled checklist export</strong>, plus a <strong>homeowner follow-up form</strong> link that loops back to Ingest (~6 s).' }
+  ];
+
+  const pRing = document.getElementById('pRing');
+  const pPill = document.getElementById('pPill');
+  const pDesc = document.getElementById('pDesc');
+  let pTimer = null;
+
+  function focusP(i) {
+    const s = pStages[i];
     if (!s) return;
-    ring.setAttribute('x', s.box[0] - 3);
-    ring.setAttribute('y', s.box[1] - 3);
-    ring.setAttribute('width', s.box[2] + 6);
-    ring.setAttribute('height', s.box[3] + 6);
-    ring.setAttribute('opacity', '1');
-    pill.textContent = s.pill;
-    text.innerHTML = s.html;
+    pRing.setAttribute('x', s.box[0] - 4);
+    pRing.setAttribute('y', s.box[1] - 4);
+    pRing.setAttribute('width', s.box[2] + 8);
+    pRing.setAttribute('height', s.box[3] + 8);
+    pRing.setAttribute('opacity', '1');
+    pPill.textContent = s.pill;
+    pDesc.innerHTML = s.html;
   }
 
-  function resetTrace() {
-    if (timer) { clearInterval(timer); timer = null; }
-    ring.setAttribute('opacity', '0');
-    pill.textContent = 'Live flow';
-    text.innerHTML = 'Click any stage or hit <strong>Trace a visit</strong> to step through the pipeline.';
+  function resetP() {
+    if (pTimer) { clearInterval(pTimer); pTimer = null; }
+    pRing.setAttribute('opacity', '0');
+    pPill.textContent = 'Overview';
+    pDesc.textContent = 'Only step 3 calls an AI model, and Tavily adds live, cited rules. Everything that validates, reconciles, and flags is deterministic Python.';
   }
 
-  document.querySelectorAll('.pipe-node').forEach(n => {
-    n.addEventListener('click', () => {
-      if (timer) { clearInterval(timer); timer = null; }
-      selectStage(Number(n.dataset.stage));
+  document.querySelectorAll('.pipe-box').forEach(b => {
+    b.addEventListener('click', () => {
+      if (pTimer) { clearInterval(pTimer); pTimer = null; }
+      focusP(Number(b.dataset.pstage));
     });
   });
 
   document.getElementById('btnTrace').addEventListener('click', () => {
-    if (timer) clearInterval(timer);
+    if (pTimer) clearInterval(pTimer);
     let step = 0;
-    selectStage(step);
-    timer = setInterval(() => {
+    focusP(step);
+    pTimer = setInterval(() => {
       if (paused) return;
       step++;
-      if (step >= stages.length) { clearInterval(timer); timer = null; return; }
-      selectStage(step);
+      if (step >= pStages.length) { clearInterval(pTimer); pTimer = null; return; }
+      focusP(step);
     }, 2400);
   });
 
-  document.getElementById('btnReset').addEventListener('click', resetTrace);
+  document.getElementById('btnReset').addEventListener('click', resetP);
 })();
 </script>
 </body>

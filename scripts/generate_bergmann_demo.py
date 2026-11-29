@@ -50,7 +50,7 @@ TRANSCRIPT = [
     {"speaker": "Homeowner", "start": "00:10", "text": "Yes, exactly. We own the house since we bought it in 2004, it is not a listed building, and we would love to install in 2 to 3 months."},
     {"speaker": "Consultant", "start": "00:21", "text": "Do you already have any solar panels, solar thermal collectors, or an EV wallbox installed?"},
     {"speaker": "Homeowner", "start": "00:28", "text": "No, the roof has no solar on it at all yet and we do not have a wallbox either."},
-    {"speaker": "Consultant", "start": "00:35", "text": "Looking up at the south roof I see terracotta Frankfurt pan tiles, the red-brick chimney, and one skylight. I will also take a close-up from the skylight window."},
+    {"speaker": "Consultant", "start": "00:35", "text": "Looking up at the south roof I see red beaver-tail tiles, the red-brick chimney, and one skylight. I will also take a close-up from the skylight window."},
     {"speaker": "Homeowner", "start": "00:46", "text": "Sure, go right ahead. Out back along the terrace there is a wide, flat stone walkway, so setting up scaffolding is no problem at all."},
     {"speaker": "Consultant", "start": "00:56", "text": "Great, I will photograph the rear facade for the scaffolding team. Now down here in the basement — what is the situation with the electrical meter cabinet? Do you think it needs replacing?"},
     {"speaker": "Homeowner", "start": "01:08", "text": "Oh, an electrician checked our cables a few years ago, so the meter cabinet is fine and definitely does not need replacing."},

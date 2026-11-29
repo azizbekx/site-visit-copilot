@@ -42,7 +42,32 @@ def _describe(source: str, values: list[str]) -> str:
     return f"{source} says {', '.join(values)}"
 
 
+# Items whose answer depends on which part of the house a photo shows. Two photos that disagree
+# may simply show two sides (a wide path at the back, a narrow passage at the side). When the
+# conversation clearly says which answer holds, it tells us which side is meant, so the other
+# photo is a different place, not a rival. With nothing said, the photos still go to a person.
+PLACE_ITEMS = {"scaffolding_possible"}
+
+
 def _radio(item: Item, photo: list[Observation], spoken: list[Observation]) -> ItemAnswer:
+    if item.id in PLACE_ITEMS:
+        shown = {v for o in photo if o.confidence >= MIN_CONFIDENCE for v in o.values}
+        clear = [o for o in spoken if o.confidence >= MIN_CONFIDENCE]
+        meant = clear[-1].values[0] if clear else None
+        if len(shown) > 1 and meant in shown:
+            same = [o for o in photo if meant in o.values]
+            other = [o for o in photo if meant not in o.values]
+            ans = _radio_decide(item, same, spoken)
+            ids = lambda obs: ", ".join(dict.fromkeys(o.evidence.photo_id or "a photo" for o in obs))  # noqa: E731
+            place = (f"{ids(other)} shows a different part of the house ({', '.join(other[0].values)} there); "
+                     f"the conversation and {ids(same)} point to the part where it is {meant}.")
+            ans.note = f"{ans.note} {place}" if ans.note else place
+            ans.elsewhere = list(dict.fromkeys(o.evidence.photo_id for o in other if o.evidence.photo_id))
+            return ans
+    return _radio_decide(item, photo, spoken)
+
+
+def _radio_decide(item: Item, photo: list[Observation], spoken: list[Observation]) -> ItemAnswer:
     ans = ItemAnswer(item_id=item.id, type=item.type)
     p_tally, s_tally = _tally(photo), _tally(spoken)
     p_best = max(p_tally, key=p_tally.get) if p_tally else None
@@ -176,8 +201,9 @@ def _image(item: Item, photos: list[PhotoReading]) -> ItemAnswer:
         unusable = [r.photo_id for r in photos if r.photo_id in ans.value and not r.quality.usable]
         unconfirmed = [r.photo_id for r in photos if r.photo_id in ans.value and item.id in r.unconfirmed_slots]
         if unusable and len(unusable) == len(ans.value):
-            ans.status = "needs_human"
-            ans.note = "The only photo for this slot is not usable. Retake it."
+            # an unusable photo is evidence for nothing, so the slot is still a gap the homeowner can fill
+            ans.status = "missing"
+            ans.note = "The only photo for this slot is not usable. Retake it or ask the homeowner for a new one."
         elif unconfirmed and len(unconfirmed) == len(ans.value):
             ans.status = "needs_human"
             ans.note = "The homeowner sent this photo for this slot, but the copilot could not confirm that it shows it. Look at the photo."

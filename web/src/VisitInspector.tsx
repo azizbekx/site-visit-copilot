@@ -765,8 +765,11 @@ function ZoneScopedPane({
         ids.add(pr.photo_id)
       }
     }
+    // a photo an answer here set aside as showing a different part of the house belongs to that part
+    const elsewhere = new Set(zoneReport.items.flatMap((id) => result.items[id]?.elsewhere ?? []))
+    const ownHazards = new Set(hazards.flatMap((h) => h.evidence.map((e) => e.photo_id)))
     return visit.photos
-      .filter((p) => ids.has(p.id))
+      .filter((p) => ids.has(p.id) && (!elsewhere.has(p.id) || ownHazards.has(p.id)))
       .map((p) => ({
         photo: p,
         reading: result.photos.find((r) => r.photo_id === p.id),
@@ -1673,7 +1676,9 @@ function ItemDetailPane({
           </div>
         )}
 
-        {/* Direct Field Control */}
+        {/* Direct Field Control. A missing required photo has no photos to show yet, and the card above already
+            offers Ask homeowner and Upload photo, so the box would only repeat those two buttons. */}
+        {!(answer.status === 'missing' && item.required && item.type === 'Image') && (
         <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5">
           <div className="mb-2 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
             {answer.status === 'conflict'
@@ -1696,6 +1701,7 @@ function ItemDetailPane({
             <p className="mt-2 text-xs leading-relaxed text-slate-600">{answer.note}</p>
           )}
         </div>
+        )}
 
         {/* Related Hazards in this area */}
         {relatedHazards.length > 0 && (

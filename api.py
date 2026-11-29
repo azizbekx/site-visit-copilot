@@ -6,6 +6,7 @@ import io
 import json
 import os
 import queue
+import re
 import secrets
 import socket
 import threading
@@ -132,6 +133,7 @@ def _overview(visit: Visit, checklist: cl.Checklist, result: VisitResult | None,
         "issues": overview.issues(report, result is not None, unread),
         "house": overview.house_profile(checklist, result),
         "open_requests": n_open, "customer": name, "subtitle": rest,
+        "customer_email": overview.customer_email(visit.title),
         "added_at": store.added_at(visit), "analysed_at": result.created_at if result else None,
     }
 
@@ -555,6 +557,47 @@ def _sync_request_status(req: dict) -> None:
     req["status"] = "uploaded" if done else "pending"
 
 
+EMAIL_MAX_BULLETS = 8  # a mailto: link carries the whole body in its URL; long ones are cut off by mail apps
+
+
+def _request_email(customer: str, req_items: list[dict], custom_note: str | None, link: str) -> tuple[str, str]:
+    """Subject and plain-text body of the follow-up email. Photos and questions are listed separately,
+    the link stands on its own line, and a long list is shortened because the form shows everything anyway."""
+    photos = [it["label"] for it in req_items if it["kind"] == "photo"]
+    questions = [it["label"] for it in req_items if it["kind"] != "photo"]
+    n = len(req_items)
+    if n == 1:
+        subject = f"One quick {'photo' if photos else 'question'} to finish your quote: {req_items[0]['label']}"
+        need = "one more photo" if photos else "one more answer"
+    else:
+        subject = f"{n} quick details to finish your solar & heat pump quote"
+        need = f"{n} more details"
+
+    # a long list keeps room for both kinds: photos may not push every question out of the email
+    photo_room = EMAIL_MAX_BULLETS - min(len(questions), EMAIL_MAX_BULLETS // 2)
+    shown_photos = photos[:photo_room]
+    shown_questions = questions[:EMAIL_MAX_BULLETS - len(shown_photos)]
+    sections = [
+        f"{heading}:\n" + "\n".join(f"  - {label}" for label in labels)
+        for heading, labels in (("Photos", shown_photos), ("Questions", shown_questions)) if labels
+    ]
+    hidden = n - len(shown_photos) - len(shown_questions)
+    if hidden > 0:
+        sections.append(f"…and {hidden} more, all listed in the form.")
+
+    note = (custom_note or "").strip()
+    parts = [
+        f"Dear {customer} household," if re.fullmatch(r"[^\W\d_][\w-]*", customer or "") else "Hello,",
+        f"Thank you for your time during the site visit. To finish your quote without a second visit, "
+        f"we need {need} from you:",
+        "\n\n".join(sections),
+        *([f"Note from your consultant: {note}"] if note else []),
+        f"Everything can be sent in one short form, it takes about two minutes on your phone:\n{link}",
+        "Thank you and kind regards,\nYour installation team",
+    ]
+    return subject, "\n\n".join(parts)
+
+
 @app.post("/api/visits/{visit_id}/request-photo")
 def create_photo_request(visit_id: str, body: PhotoRequestBody, request: Request) -> dict:
     """Create one unified upload & follow-up link for one or many missing items."""
@@ -569,8 +612,15 @@ def create_photo_request(visit_id: str, body: PhotoRequestBody, request: Request
     base = str(request.base_url).rstrip("/")
     lan_ip = _lan_ip()
     port = request.url.port
-    lan_url = f"http://{lan_ip}:{port}/request/{token}" if lan_ip and request.url.hostname in ("localhost", "127.0.0.1") and port else f"{base}/request/{token}"
     local_url = f"{base}/request/{token}"
+    # The link the homeowner gets. It is the address this app was opened on (localhost for the demo, where the
+    # "phone" is a narrow window on the same laptop). REQUEST_LINK_LAN=1 swaps in this laptop's Wi-Fi address so a
+    # real phone on the same network can open it; that needs the firewall to allow incoming connections to Python.
+    lan_url = (
+        f"http://{lan_ip}:{port}/request/{token}"
+        if _lan_links() and lan_ip and request.url.hostname in ("localhost", "127.0.0.1") and port
+        else local_url
+    )
     customer = overview.customer_name(visit.title)[0]
     bullets = "\n".join(
         f"• {it['label']} ({'photo' if it['kind'] == 'photo' else 'quick answer'})"
@@ -589,6 +639,7 @@ def create_photo_request(visit_id: str, body: PhotoRequestBody, request: Request
         f"You can submit everything in one quick form here: {lan_url}"
     )
     summary_label = req_items[0]["label"] if len(req_items) == 1 else f"{len(req_items)} missing items"
+    email_subject, email_body = _request_email(customer, req_items, body.custom_note, lan_url)
     return state.save_request({
         "token": token,
         "visit_id": visit.id,
@@ -602,7 +653,23 @@ def create_photo_request(visit_id: str, body: PhotoRequestBody, request: Request
         "url": local_url,
         "lan_url": lan_url,
         "message": message,
+        "email_subject": email_subject,
+        "email_body": email_body,
     })
+
+
+def _lan_links() -> bool:
+    return os.getenv("REQUEST_LINK_LAN") == "1"
+
+
+def _with_link(req: dict) -> dict:
+    """A request saved with the Wi-Fi address shows the local one instead, unless LAN links are switched on:
+    the link, the chat message and the email all carry it."""
+    lan, local = req.get("lan_url"), req.get("url")
+    if _lan_links() or not lan or not local or lan == local:
+        return req
+    return {k: (v.replace(lan, local) if k in ("lan_url", "message", "email_body") and isinstance(v, str) else v)
+            for k, v in req.items()}
 
 
 @app.get("/api/request/{token}")
@@ -610,7 +677,7 @@ def get_photo_request(token: str) -> dict:
     req = state.get_request(token)
     if not req:
         raise HTTPException(404, "photo request not found")
-    return req
+    return _with_link(req)
 
 
 @app.get("/request/{token}", response_class=HTMLResponse)

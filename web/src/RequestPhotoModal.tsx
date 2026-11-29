@@ -6,6 +6,8 @@ import {
   ExternalLink,
   Link2,
   Loader2,
+  Mail,
+  MessageCircle,
   MessageSquareText,
   Send,
   Sparkles,
@@ -14,6 +16,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, type PhotoRequest, type RequestSlotInput } from './api'
 import { Button, Modal } from './ui'
 
+const EMAIL_RE = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/
+
 export interface MissingCandidate extends RequestSlotInput {
   required: boolean
 }
@@ -21,19 +25,24 @@ export interface MissingCandidate extends RequestSlotInput {
 export function RequestPhotoModal({
   visitId,
   customerName,
+  customerEmail,
   missingItems,
   initialFocusItemId,
   existingRequest,
   onClose,
+  onCreated,
   onProgress,
   onFulfilled,
 }: {
   visitId: string
   customerName: string
+  /** The homeowner's address on file; fills the recipient field once, the consultant can still change it. */
+  customerEmail?: string | null
   missingItems: MissingCandidate[]
   initialFocusItemId?: string | null
   existingRequest?: PhotoRequest | null
   onClose: () => void
+  onCreated?: (request: PhotoRequest) => void
   onProgress?: (visitId: string) => void
   onFulfilled: (visitId: string) => void
 }) {
@@ -46,8 +55,8 @@ export function RequestPhotoModal({
   const [customNote, setCustomNote] = useState('')
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
   const [copiedLink, setCopiedLink] = useState(false)
+  const [recipient, setRecipient] = useState(customerEmail ?? '')
   const prevDoneCountRef = useRef(0)
 
   const itemsState = useMemo(() => {
@@ -118,6 +127,7 @@ export function RequestPhotoModal({
         customNote.trim() || undefined,
       )
       setRequest(req)
+      onCreated?.(req)
       if (req.visit_id !== visitId) {
         onProgress?.(req.visit_id)
       }
@@ -128,19 +138,23 @@ export function RequestPhotoModal({
     }
   }
 
-  const copyMessage = async () => {
-    if (!request) return
-    await navigator.clipboard.writeText(request.message)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }
-
   const copyLink = async () => {
     if (!request) return
     await navigator.clipboard.writeText(request.lan_url)
     setCopiedLink(true)
     setTimeout(() => setCopiedLink(false), 2000)
   }
+
+  // Email draft of the same request. Requests saved before email existed only carry the chat message.
+  const emailSubject = request?.email_subject ?? `Quick follow-up for your quote${customerName ? ` (${customerName})` : ''}`
+  const emailBody = request?.email_body ?? request?.message ?? ''
+  const to = recipient.trim()
+  const recipientOk = to === '' || EMAIL_RE.test(to)
+  // encodeURIComponent on each part: spaces stay spaces in the draft and the address cannot add headers
+  const mailQuery = `subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`
+  // mail apps expect a literal @ in the address (RFC 6068); some show %40 as typed
+  const mailtoHref = `mailto:${encodeURIComponent(to).replace('%40', '@')}?${mailQuery}`
+  const whatsappHref = `https://wa.me/?text=${encodeURIComponent(request?.message ?? '')}`
 
   const photoItems = missingItems.filter((m) => m.kind === 'photo')
   const infoItems = missingItems.filter((m) => m.kind === 'info')
@@ -418,22 +432,67 @@ export function RequestPhotoModal({
             })}
           </div>
 
-          <div className="space-y-1.5">
-            <div className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
-              Ready-to-send message
+          {/* One message preview: the email draft (WhatsApp sends the same request as a short chat message) */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-800">
+            <label className="flex items-center gap-2 border-b border-slate-200 px-3 py-2">
+              <span className="w-14 shrink-0 text-slate-500">To:</span>
+              <input
+                type="email"
+                inputMode="email"
+                autoComplete="off"
+                value={recipient}
+                onChange={(e) => setRecipient(e.target.value)}
+                placeholder="name@example.com (or pick it in your email app)"
+                aria-invalid={!recipientOk}
+                title={
+                  customerEmail && to === customerEmail
+                    ? `Filled in for ${customerName || 'this homeowner'}. Change it if they prefer another address.`
+                    : undefined
+                }
+                className={`min-w-0 flex-1 rounded-md border bg-white px-2 py-1 text-xs text-slate-800 outline-none focus:ring-2 ${
+                  recipientOk
+                    ? 'border-slate-200 focus:border-[#1E4FD8] focus:ring-[#1E4FD8]/15'
+                    : 'border-rose-300 focus:border-rose-400 focus:ring-rose-200/60'
+                }`}
+              />
+            </label>
+            {!recipientOk && (
+              <p className="border-b border-slate-200 px-3 py-1.5 text-[11px] font-medium text-rose-600">
+                This does not look like an email address.
+              </p>
+            )}
+            <div className="flex gap-2 border-b border-slate-200 px-3 py-2">
+              <span className="w-14 shrink-0 text-slate-500">Subject:</span>
+              <span className="font-semibold">{emailSubject}</span>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs whitespace-pre-wrap text-slate-800">
-              {request.message}
-            </div>
+            <div className="max-h-64 overflow-auto px-3 py-2 break-words whitespace-pre-wrap">{emailBody}</div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-            <span className="text-[11px] text-slate-500">
-              Every photo or answer submitted updates this visit automatically.
-            </span>
-            <Button primary onClick={copyMessage}>
-              {copied ? <><Check size={15} />Copied message</> : <><Copy size={15} />Copy WhatsApp / SMS</>}
-            </Button>
+          {/* Two ways to send it, both carrying the same link */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+            <p className="min-w-0 flex-1 text-[11px] text-slate-500">
+              Opens a ready draft in your own app — nothing is sent from here. Whatever the homeowner submits updates
+              this visit automatically.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={mailtoHref}
+                aria-disabled={!recipientOk}
+                className={`inline-flex items-center gap-2 rounded-lg bg-[#1E4FD8] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0B1A3C] ${
+                  recipientOk ? '' : 'pointer-events-none opacity-50'
+                }`}
+              >
+                <Mail size={16} />Send in email app
+              </a>
+              <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700"
+              >
+                <MessageCircle size={16} />Send in WhatsApp
+              </a>
+            </div>
           </div>
         </div>
       )}

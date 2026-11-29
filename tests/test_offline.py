@@ -61,6 +61,37 @@ def test_unusable_photo_is_not_evidence():
     assert out["meter_type"].status == "missing" and out["photo_quality_ok"].value == "No"
 
 
+def test_photo_slot_with_only_an_unusable_photo_is_a_gap_a_good_photo_fills():
+    blurred = PhotoReading(photo_id="P05", slots=["photo_house_connection_box"])
+    blurred.quality.usable = False
+    a = reconcile(CHECKLIST, [blurred], TranscriptReading())["photo_house_connection_box"]
+    assert a.status == "missing" and a.value == ["P05"] and "homeowner" in a.note  # goes into the homeowner form
+    sharp = PhotoReading(photo_id="P07", slots=["photo_house_connection_box"])
+    a = reconcile(CHECKLIST, [blurred, sharp], TranscriptReading())["photo_house_connection_box"]
+    assert a.status == "filled" and a.value == ["P05", "P07"]
+
+
+def test_photos_of_two_sides_are_not_rivals_when_the_conversation_says_which():
+    """Wide walkway at the back (Yes) vs narrow side passage (No): "around back looks great for
+    scaffolding" says the back is meant, so the side passage is a different place, not a conflict."""
+    photos = [photo("P06", "scaffolding_possible", "No", 0.85), photo("P07", "scaffolding_possible", "Yes", 0.95)]
+    a = reconcile(CHECKLIST, photos, TranscriptReading(statements=[said("scaffolding_possible", "Yes", 0.99)]))["scaffolding_possible"]
+    assert (a.status, a.value) == ("filled", "Yes") and "P06" in a.note and "Photos disagree" not in a.note
+    assert {e.photo_id for e in a.evidence if e.photo_id} == {"P07"}
+    assert a.elsewhere == ["P06"]  # the side passage counts for the heat pump spot, not for scaffolding
+    # with nothing said, two sides that disagree still go to a person
+    a = reconcile(CHECKLIST, photos, TranscriptReading())["scaffolding_possible"]
+    assert a.status == "conflict" and "Photos disagree" in a.note
+    # a lone blocked photo against "no problem" in the conversation is still a real conflict
+    a = reconcile(CHECKLIST, photos[:1], TranscriptReading(statements=[said("scaffolding_possible", "Yes", 0.99)]))["scaffolding_possible"]
+    assert (a.status, a.value) == ("conflict", "No")
+
+
+def test_photos_of_one_thing_that_disagree_still_conflict():
+    out = reconcile(CHECKLIST, [photo("P01", "meter_cabinet_replacement", "Yes"), photo("P02", "meter_cabinet_replacement", "No")], TranscriptReading())
+    assert out["meter_cabinet_replacement"].status == "conflict" and "Photos disagree" in out["meter_cabinet_replacement"].note
+
+
 def test_none_option_conflicts_with_a_real_one():
     out = reconcile(CHECKLIST, [photo("P01", "solar_on_roof", "Solar thermal collectors")], TranscriptReading(statements=[said("solar_on_roof", "None")]))
     assert out["solar_on_roof"].status == "conflict"

@@ -20,6 +20,7 @@ export interface ItemAnswer {
   candidates: Candidate[]
   note: string | null
   locked: boolean
+  elsewhere?: string[] // photos that show a different part of the house, left out of this item
 }
 export interface Flag {
   code: string
@@ -100,7 +101,7 @@ export interface HouseProfile {
 interface OverviewBase {
   stage: Stage; progress: { verified: number; tracked: number }; issues: CardIssue[]; open_requests: number
   house?: HouseProfile
-  customer: string; subtitle: string; added_at: string | null; analysed_at: string | null
+  customer: string; customer_email?: string | null; subtitle: string; added_at: string | null; analysed_at: string | null
 }
 export interface Overview extends OverviewBase { zones: ZoneReport[] }
 export interface Payload {
@@ -150,6 +151,8 @@ export interface PhotoRequest {
   items?: RequestItemState[]
   custom_note?: string | null
   status: 'pending' | 'uploaded'; photo_id: string | null; url: string; lan_url: string; message: string
+  /** Email draft of the same request; absent on requests saved before email was added. */
+  email_subject?: string; email_body?: string
 }
 export interface GuidanceSource { title: string; url: string; domain: string; snippet: string }
 export interface GuidanceResult {

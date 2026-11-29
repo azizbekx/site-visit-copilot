@@ -2,6 +2,7 @@ import { AlertTriangle, Camera, Check, CheckCircle2, CircleHelp, Clock, RotateCc
 import { useState, type ReactNode } from 'react'
 import type { CardIssue, Stage, VisitSummary } from './api'
 import { ZONE_TONE } from './House'
+import { visitorFor } from './team'
 
 type BoardFilter = 'all' | 'reonic' | 'custom'
 
@@ -10,8 +11,8 @@ const COLUMNS: { id: Stage; title: string; hint: string; accent: string }[] = [
   { id: 'decide', title: 'Needs decision', hint: 'Conflicts or checks', accent: 'bg-rose-500' },
   { id: 'gaps', title: 'Missing info', hint: 'Required photo or field', accent: 'bg-amber-500' },
   { id: 'waiting', title: 'Waiting on homeowner', hint: 'Photo request sent', accent: 'bg-indigo-500' },
-  { id: 'ready', title: 'Ready for planner', hint: 'Everything verified', accent: 'bg-emerald-500' },
-  { id: 'done', title: 'Done', hint: 'Closed', accent: 'bg-[#1E4FD8]' },
+  { id: 'ready', title: 'Ready to install', hint: 'All verified — plan the install, then mark done', accent: 'bg-emerald-500' },
+  { id: 'done', title: 'Done', hint: 'Handed off to installation', accent: 'bg-[#1E4FD8]' },
 ]
 
 const ISSUE: Record<CardIssue['tone'], { cls: string; icon: ReactNode }> = {
@@ -22,6 +23,31 @@ const ISSUE: Record<CardIssue['tone'], { cls: string; icon: ReactNode }> = {
   note: { cls: 'text-slate-500', icon: <AlertTriangle size={12} /> },
   ok: { cls: 'text-emerald-700', icon: <Check size={12} strokeWidth={2.5} /> },
   muted: { cls: 'text-slate-500', icon: <Sparkles size={12} /> },
+}
+
+function VisitorChip({ id }: { id: string }) {
+  const p = visitorFor(id)
+  const [broken, setBroken] = useState(false)
+  return (
+    <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-500" title={`Visited by ${p.name} · ${p.role}`}>
+      {broken ? (
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[9px] font-bold text-slate-600">
+          {p.initials}
+        </span>
+      ) : (
+        <img
+          src={p.photo}
+          alt=""
+          loading="lazy"
+          onError={() => setBroken(true)}
+          className="h-5 w-5 shrink-0 rounded-full object-cover ring-1 ring-slate-200"
+        />
+      )}
+      <span className="truncate">
+        <span className="font-medium text-slate-700">{p.name}</span> visited
+      </span>
+    </div>
+  )
 }
 
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : null)
@@ -48,6 +74,7 @@ function Card({
           <div className="min-w-0">
             <div className="truncate text-sm font-bold text-[#0B1A3C]">{named ? `${v.customer} home visit` : v.customer}</div>
             {named && <div className="mt-0.5 line-clamp-1 text-xs text-slate-500">{v.subtitle}</div>}
+            <VisitorChip id={v.id} />
           </div>
           {v.added_at && (
             <span className="shrink-0 text-[11px] text-slate-400 tabular-nums" title="When this visit was added">
@@ -124,6 +151,7 @@ function Card({
               type="button"
               onClick={onDone}
               disabled={busy}
+              title="Install planned — move this home to Done"
               className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-0.5 font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
             >
               <CheckCircle2 size={11} />Mark done

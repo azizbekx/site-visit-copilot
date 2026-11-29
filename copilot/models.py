@@ -90,6 +90,8 @@ class ItemAnswer(BaseModel):
     evidence: list[Evidence] = Field(default_factory=list)
     candidates: list[Candidate] = Field(default_factory=list)
     note: str | None = None
+    # photos read for this item that show a different part of the house, so they were left out of it
+    elsewhere: list[str] = Field(default_factory=list)
     locked: bool = False  # a human set this; re-runs must not overwrite it
     # what the copilot had answered before a person changed it (kept for scoring)
     machine_value: Any = None

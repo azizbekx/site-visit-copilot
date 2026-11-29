@@ -1,7 +1,20 @@
-# Site Visit Copilot — 2-Minute Live Demo Script
+# Site Visit Copilot — 2-Minute Pitch + Live Demo Script
 
-**Target:** 120 seconds sharp (Reonic track + Gemini / Gradium / Aikido side challenges).  
+**Target:** 120 seconds sharp. **0:30 slides + 1:30 live demo on the Lindner visit** (Reonic track + Gemini / Gradium / Aikido side challenges).  
 **Core message:** *Gemini perceives photos and speech independently; deterministic Python validates, reconciles, and flags — so the copilot never guesses and catches €3,000+ surprises before installation day.*
+
+**Demo visit: Lindner.** One 1974 house, six photos, every catch in one place:
+
+| Part of the house | What the copilot shows |
+|---|---|
+| Roof | Black beaver-tail roof. The homeowner says it is "ready, you can put the panels on right away"; the close-up shows slipped tiles over rotten battens → "Roof not ready for modules" warning |
+| Building & access | Verified from the rear facade photo |
+| Meter cabinet | Homeowner says "the meter cabinet is fine", photo shows a 1970s screw-fuse board → conflict; the house connection box photo is blurred with a hand over the lens → unusable, so that photo counts as missing |
+| Heating room | Locked on the day → boiler photo missing; gas and hot water tank filled from the conversation |
+| Outdoor unit | Heat pump spot in a 3 m side passage → too close to the neighbour |
+| Customer & paperwork | Verified |
+
+Backup visit if Lindner misbehaves: **Hartmann** (asbestos roof nobody mentioned, the same cabinet conflict, missing house connection box photo; assets `hartmann_voice_note.wav`, `hartmann_hak_35a.jpg`).
 
 ---
 
@@ -12,72 +25,122 @@
    cd site-visit-copilot
    .venv/bin/uvicorn api:app --host 0.0.0.0 --port 8000
    ```
-2. Open **two browser tabs** at `http://localhost:8000`:
-   - **Tab 1 (Demo):** Open on the **Board** view, which shows our 5 original, directly editable Gemini-generated customer visits (`Hartmann`, `Neumann`, `Weber`, `Richter`, `Krause`) — each with matched Nano Banana 2.1 photos and multi-speaker Gemini TTS audio recordings (no "working copies" needed; benchmark fixtures stay cleanly in **Validation**).
-   - **Tab 2 (Phone fallback):** Ready to paste the `/request/<token>` homeowner follow-up URL in case venue Wi-Fi blocks phone-to-laptop LAN traffic.
-3. Ready-to-upload files are already generated in `site-visit-copilot/demo-assets/`:
-   - `hartmann_hak_35a.jpg` (Hartmann's missing 3×35 A house connection box photo)
-   - `weber_cable_route.jpg` (Weber's missing garage cable-route photo)
-   - `hartmann_voice_note.wav` (spoken consultant voice memo for Gradium STT)
-   - `new_visit_pack/` (3 photos + 2-speaker `baumann_visit.wav` for creating a brand-new visit live from audio)
-4. Keep the **Validation** scoreboard cached (`runs/evals/latest_gemini.json`) so switching to it is instant.
+2. Reset Lindner to its starting state (a few seconds; do it after every rehearsal, and do not click in the app while it runs):
+   ```bash
+   .venv/bin/python -m scripts.generate_showcase_demo
+   ```
+   It must end with `board column: decide`, one conflict and two missing photos.
+3. Open **one browser window** with three tabs, in this order:
+   - **Tab 1 (Slides):** `docs/pitch-deck.html`, on the first slide.
+   - **Tab 2 (Demo):** `http://localhost:8000` on the **Visits** board, Lindner one click away (top of **Needs decision**). Open Lindner once beforehand so photos and audio are cached, then go back to the board.
+   - **Tab 3 (Phone fallback):** ready to paste the `/request/<token>` homeowner follow-up URL in case venue Wi-Fi blocks phone-to-laptop traffic.
+4. In the file picker, pre-navigate to `site-visit-copilot/demo-assets/` so these are one click away:
+   - `lindner_voice_note.wav` (consultant voice memo for Gradium STT)
+   - `lindner_boiler_room.jpg` and `lindner_hak_35a.jpg` (the two photos the homeowner sends back)
+5. Have a **backup screen recording** of the demo flow ready to play if the API or Wi-Fi fails.
+6. Rehearse with a timer at least 3 times, resetting Lindner (step 2) after each run.
 
 ---
 
 ## Beat-by-Beat Script (2:00 total)
 
-### `0:00 – 0:15` · The Problem & The Board (15s)
-**On screen:** **Board** view (`Decide` · `Gaps` · `Waiting` · `Ready`).
+### `0:00 – 0:30` · Slides: Problem → Solution → Proof (30s)
+**On screen:** Tab 1, pitch deck. Two or three slides at most.
 
-> "Installers don't lack demand — they lack capacity. Every site visit dumps messy basement photos and a 30-minute conversation onto a consultant. Miss one detail — an asbestos roof or a 1950s meter board — and you eat a €3,000 installation-day surprise or a €350 second visit.
+*Use `docs/pipeline-showcase.html`: about 10 s per tab.*
+
+> **01 Problem:** "Every site visit ends with 25 photos, a 30-minute conversation and a checklist typed by hand. Miss one thing and it costs you: a second trip for a missing photo, a €3,500 cabinet swap, an install day lost to an asbestos roof.
 >
-> **Site Visit Copilot** reads unsorted photos and conversations independently with Gemini, then uses deterministic Python to reconcile them into Reonic's checklist — organized here by what needs human action next."
+> **02 Solution:** Site Visit Copilot checks every visit in parallel: Gemini reads the photos, Gradium the voice notes, and a Python proof gate checks every answer. 97.9% on our evals, zero invented answers.
+>
+> **03 Pipeline:** Only step three is AI. Everything that validates, compares and flags is plain Python. Models perceive, Python decides. Let me show you a real visit."
+
+**Click:** **Live Demo**.
+
+**Click:** Switch to Tab 2.
 
 ---
 
-### `0:15 – 0:45` · Spatial House Overview, Hazards & Grounded Evidence (30s)
-**Click:** Open **Hartmann** → **House & Issues** view.
+### `0:30 – 0:38` · The Board → Lindner (8s)
+**On screen:** **Visits** board (`Needs decision` · `Missing info` · `Waiting on homeowner` · `Ready to install`).
 
-> "Here is a visit mapped directly onto the home — roof, meter cabinet, heating, outdoor unit — with an upfront **estimated cost at risk** and the playable site-visit audio recording right in the transcript drawer.
->
-> Look at two catches immediately:
-> 1. On the **Roof**, Gemini spotted a grey corrugated fibre-cement workshop roof — **high-priority asbestos warning** — even though nobody mentioned it. *(Click roof / hazard to highlight the photo & bounding box.)*
-> 2. At the **Meter Cabinet**, we have a **conflict**: the homeowner said *'the meter cabinet is fine and won't need replacing'* — exact verbatim quote verified in the transcript — while the photo shows a 1960s wooden board with round screw-in fuses."
+> "Every visit, sorted by what a person needs to do next. Here's the Lindner house."
 
-**Click:** Resolve the conflict to **Yes (replacement needed)** in one click.
-
-> "One click locks my decision — future photos or re-runs will never overwrite a human confirmation."
+**Click:** Open **Lindner** → **House** view.
 
 ---
 
-### `0:45 – 1:15` · Live Refine Loop: Gradium Voice Note + Homeowner Follow-Up (30s)
-**Click:** **Voice note** button → record a 4-second note (or upload `demo-assets/hartmann_voice_note.wav`):  
-*"Main fuse rating is 3 times 35 amps and the grid cable entry looks completely clean."* → Confirm & add.
+### `0:38 – 0:53` · The House + the Roof Catch (15s)
+**Click:** The **Roof** zone, then the tile close-up so the bounding box shows.
 
-> "On site, the consultant can drop a quick voice note via **Gradium speech-to-text**. We only run Gemini on the new segment, so the checklist updates incrementally in a few seconds."
-
-**Click:** Missing **House connection box photo** → **Request** button (opens unified mobile follow-up link modal).  
-*(Open the link in Tab 2 or send it to your phone and upload `demo-assets/hartmann_hak_35a.jpg` to show live status updating.)*
-
-> "And for anything still missing — like the house connection box photo — one click generates a single mobile follow-up link for the homeowner. When they upload it, Gemini verifies the slot automatically and updates the checklist — avoiding a second visit."
+> "Six unsorted photos and a two-minute conversation, mapped onto the house — chimney and skylight included. Paperwork and access are done. On the roof, the homeowner told us it's ready for panels right away. Gemini found slipped tiles and rotten battens in the close-up: that roof gets renewed before a single module goes up."
 
 ---
 
-### `1:15 – 1:35` · Any Reonic Checklist & Export (20s)
-**Click:** Briefly switch to **Neumann** (Reonic 76-item checklist) or **Weber** (custom EV Wallbox & Battery checklist) and point to **Export Reonic JSON** (plus **+ New visit** with direct audio recording & auto-diarization).
+### `0:53 – 1:13` · The Conflict, One Click, and a Bad Photo (20s)
+**Click:** The **Meter cabinet** zone.
 
-> "This isn't hardcoded to one form. It runs Reonic's full **76-item, 18-photo-slot example checklist** on real 300-segment transcripts and exports keyed by Reonic's own item and part IDs — and it runs zero-shot on **any uploaded Reonic JSON**, like this custom EV Wallbox & Battery checklist with conditional sections that hide automatically when a heat pump isn't planned."
+> "Here the two sources disagree. The homeowner said *'the meter cabinet is fine'* — a verified quote — but the photo shows a 1970s board with screw-in fuses. The copilot doesn't guess; it asks me."
+
+**Click:** The conflict (**Compare**) → **Photo: Yes — use this**.
+
+> "One click, and it's locked — no re-run will ever overwrite my decision."
+
+**Click:** Photo **P05** (the blurred one).
+
+> "And the house connection box photo: blurred, hand over the lens. It's marked unusable and counts as evidence for nothing, so the copilot treats that photo as missing."
+
+**Click:** Close the photo.
 
 ---
 
-### `1:35 – 2:00` · Proof It Works, Honest Failures & Close (25s)
-**Click:** **Scoreboard** view.
+### `1:13 – 1:23` · The Narrow Passage (10s)
+**Click:** The **Outdoor unit** zone.
 
-> "How do we know it works? We built an automated eval suite of **11 complete visits, 79 photos, and 44 planted traps** — including Reonic's transcripts, **two held-out visits** we never tuned on, and self-contained synthetic visits generated with **Gemini Nano Banana 2.1**.
+> "The heat pump is planned in a side passage, right across from the neighbour's window. Gemini sees less than five metres in the photo, the homeowner measured three. Two sources, one answer: too close. The live noise guideline says more than that, so the planner picks a quieter unit or another spot before the quote."
+
+*(The noise-rules box is a live web search: point at the 4.6 m figure only if it shows up.)*
+
+---
+
+### `1:23 – 1:43` · Live Update: Gradium Voice Note (20s)
+**Click:** **Voice note** → **Upload audio** → `demo-assets/lindner_voice_note.wav` → **Apply to checklist**.  
+*(Talk while it runs: about 6 s to transcribe and a few more to update. The transcript may spell the name "Linder"; leave it. If nothing has happened after ~10 s, say "it'll land in a moment" and move on to the next beat.)*
+
+> "Back in the car, the consultant drops a voice note — transcribed by **Gradium**. We only re-read the new sentence, so the checklist updates in seconds: main fuse 3 × 35 amps, filled in with its quote."
+
+---
+
+### `1:43 – 2:00` · Homeowner Follow-Up + Close (17s)
+**Click:** The **Heating room** zone → **Ask Lindner for all 2 missing items in 1 form** (or **Ask homeowner (2 missing)** at the bottom).
+
+> "The heating room was locked, so the boiler photo is missing, and the connection box photo was unusable. Both go to the homeowner as one mobile link, and Gemini checks what comes back. No second visit.
 >
-> Across all 11 visits we pass **595 of 608 checks (97.9%)** — **198/198** grounded evidence checks with **zero invented answers**, **75/75** photo slots, **36/36** clean false-alarm checks, and **43/44** traps caught. And we openly track where it still fails: one harsh flash-glare meter close-up still slipped past as usable (`2/3` quality checks), and on our synthetic Schneider house the combi-boiler photo wasn't confident enough to override a spoken 300 L tank claim. Everything is hardened and scanned with **Aikido**.
->
-> Less paperwork, fewer second visits, and no €3,000 surprises on installation day. Happy to take questions."
+> Less paperwork, fewer second visits, no €3,000 surprises on installation day. Thank you."
+
+*(Only if time is left or a judge asks: open the link in Tab 3 and upload `lindner_hak_35a.jpg` (the same connection box, sharp) and `lindner_boiler_room.jpg`. Both slots fill and the Lindner card moves to **Ready to install**. The "Retake photo P05" note stays on the blurred photo itself; it does not hold the card back.)*
+
+---
+
+### If you are running late
+
+Drop the voice note beat (`1:23 – 1:43`) first; the homeowner link still closes the story. Drop the narrow passage second. Never drop the conflict.
+
+### What happens to the Lindner card as you go
+
+`Needs decision` → resolve the conflict → `Missing info` → create the homeowner link → `Waiting on homeowner` → both photos uploaded → `Ready to install`.
+
+---
+
+## Cut From the Stage Demo (keep for Q&A)
+
+These are real features, but they don't fit in 1:30. Show them only if a judge asks:
+
+- **Asbestos catch:** open **Hartmann** → **Roof**: a fibre-cement workshop roof flagged as suspected asbestos that nobody mentioned in the conversation.
+- **Any Reonic checklist:** switch to **Neumann** (Reonic's 76-item, 18-photo-slot checklist) or **Weber** (custom EV Wallbox & Battery checklist with conditional sections) and **Export Reonic JSON**.
+- **+ New visit from audio:** `demo-assets/new_visit_pack/` (3 photos + 2-speaker `baumann_visit.wav`, auto-diarised).
+- **Scoreboard view:** 11 visits, 79 photos, 44 planted traps; 595/608 checks (97.9%), 198/198 grounded evidence, 75/75 photo slots, 36/36 false alarms avoided, 43/44 traps caught. Honest failures: one flash-glare meter close-up passed as usable (2/3 quality checks), and the Schneider combi-boiler photo didn't override a spoken 300 L tank claim.
+- **Tavily guidance** on flagged hazards and **Aikido** security scanning.
 
 ---
 
